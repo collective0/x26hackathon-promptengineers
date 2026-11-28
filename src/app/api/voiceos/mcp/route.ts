@@ -2,6 +2,7 @@ import { WebStandardStreamableHTTPServerTransport } from "@modelcontextprotocol/
 import { createToolServer } from "../../../../../integrations/voiceos/connector.mjs";
 import { getSamplePortfolio } from "../../../../lib/fixtures/properties.ts";
 import { generateBudgetPlan } from "../../../../lib/planning/budget-plan.ts";
+import { findRentalMarket } from "../../../../lib/discovery/rentals.ts";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -32,7 +33,7 @@ function forbidden() {
 export async function POST(request: Request) {
   const base = allowedOrigin(request);
   if (!base) return forbidden();
-  const server = createToolServer(base, { listProperties: getSamplePortfolio, planImprovements: generateBudgetPlan });
+  const server = createToolServer(base, { listProperties: getSamplePortfolio, planImprovements: generateBudgetPlan, findRentals: findRentalMarket });
   const transport = new WebStandardStreamableHTTPServerTransport({
     sessionIdGenerator: undefined,
     enableJsonResponse: true,

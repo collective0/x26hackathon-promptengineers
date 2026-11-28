@@ -1,9 +1,9 @@
 {
   "schemaVersion": 1,
   "id": "com.collective0.turnover",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "name": "Turnover",
-  "summary": "Compare a fictional rental portfolio and cost property improvements within a CAD budget.",
+  "summary": "Compare property upgrades and look up rent and listing sources across Ontario.",
   "publisher": { "id": "collective0", "name": "Turnover team" },
   "runtime": { "kind": "local-mcp", "command": "node", "args": ["server.mjs"] },
   "auth": { "kind": "none" },
@@ -34,6 +34,23 @@
           "objective": { "type": "string", "enum": ["highest-roi", "annual-income"], "description": "Use highest-roi for the greatest conservative annual return as a percentage of money spent. Use annual-income for the largest conservative annual income gain in CAD. Omitted values use highest-roi." }
         },
         "required": ["budgetCad"],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "find_rentals",
+      "title": "Find rental opportunities",
+      "description": "Get the latest Statistics Canada asking rent benchmark and an editable maintenance reserve assumption for an Ontario city. Use for nearby purchases or leases to sublet. When listingStatus is source-links or unavailable, use VoiceOS web search to find current active listings with individual source links, or share the listing search URLs. Verify permission to sublet separately. State the quarter and call the maintenance figure an assumption.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "city": { "type": "string", "enum": ["Toronto", "London", "Hamilton", "Kitchener", "Waterloo", "Cambridge", "Ottawa", "Windsor", "Kingston", "Barrie", "Oshawa", "St. Catharines"], "description": "Ontario city to search. Ask the user when the city is unknown." },
+          "bedrooms": { "type": "integer", "minimum": 0, "maximum": 3, "description": "0 for studio, 3 for three or more, defaults to 2." },
+          "housing": { "type": "string", "enum": ["apartment", "house"], "description": "Use house for two or three-plus bedrooms. The default is apartment." },
+          "strategy": { "type": "string", "enum": ["both", "buy-to-rent", "lease-to-sublet"] },
+          "maintenancePct": { "type": "number", "minimum": 0, "maximum": 100, "description": "Percent of benchmark rent set aside monthly. Default 5 percent." }
+        },
+        "required": ["city"],
         "additionalProperties": false
       }
     }

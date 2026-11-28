@@ -12,6 +12,13 @@ const planData = z.object({
   estimatedAnnualReturnPercent: z.object({ low: z.number().finite(), high: z.number().finite() }).nullable(),
   recommendations: z.array(z.object({ title: z.string(), propertyId: z.string(), propertyName: z.string(), costs: z.object({ totalCents: z.number().int() }).passthrough() }).passthrough()),
 }).passthrough();
+const marketData = z.object({
+  query: z.object({ city: z.string(), bedrooms: z.number(), housing: z.string(), strategy: z.string(), maintenancePct: z.number() }),
+  benchmark: z.object({ monthlyCents: z.number(), quarter: z.string(), source: z.url() }).passthrough().nullable(),
+  monthlyMaintenanceCents: z.number().nullable(),
+  listings: z.array(z.object({ address: z.string(), askingCents: z.number(), kind: z.enum(["sale", "lease"]) }).passthrough()),
+  listingStatus: z.enum(["live", "source-links", "unavailable"]),
+}).passthrough();
 const money = (cents) => new Intl.NumberFormat("en-CA", { style: "currency", currency: "CAD", maximumFractionDigits: 2 }).format(cents / 100);
 const textResult = (value, blocks) => ({ content: [{ type: "text", text: JSON.stringify({ ...value, _voiceos_glance: { blocks } }) }] });
 
@@ -46,10 +53,11 @@ export async function createTurnoverServer(baseUrl) {
   return createToolServer(base, {
     listProperties: () => api("/api/properties", propertiesData),
     planImprovements: (request) => api("/api/budget-plan", planData, request),
+    findRentals: (request) => api("/api/discovery", marketData, request),
   });
 }
 
-export function createToolServer(base, { listProperties, planImprovements }) {
+export function createToolServer(base, { listProperties, planImprovements, findRentals }) {
   const server = new McpServer({ name: "turnover", version: manifest.version });
   const safeHandler = (handler) => async (args) => {
     try { return await handler(args); }
@@ -90,6 +98,34 @@ export function createToolServer(base, { listProperties, planImprovements }) {
       { type: "header", title: "Turnover improvement plan", trailing: "Sample estimate" },
       { type: "stats", items: [primaryStat, { label: "Allocated", value: money(plan.totalCostCents) }, { label: "Remaining", value: money(plan.unallocatedCents) }] },
       { type: "list", rows: plan.recommendations.length ? plan.recommendations.slice(0, 6).map((item) => ({ title: item.title.slice(0, 60), subtitle: item.propertyName.slice(0, 72), trailing: money(item.costs.totalCents) })) : [{ title: "No eligible upgrade fits", subtitle: "Budget remains unallocated" }] },
+    ]);
+  }));
+  const rentalTool = definition("find_rentals");
+  server.registerTool("find_rentals", {
+    title: rentalTool.title, description: rentalTool.description,
+    inputSchema: z.object({
+      city: z.enum(rentalTool.inputSchema.properties.city.enum).describe(rentalTool.inputSchema.properties.city.description),
+      bedrooms: z.number().int().min(0).max(3).optional(),
+      housing: z.enum(["apartment", "house"]).optional(),
+      strategy: z.enum(["both", "buy-to-rent", "lease-to-sublet"]).optional(),
+      maintenancePct: z.number().min(0).max(100).optional(),
+    }).strict(),
+    annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: true },
+  }, safeHandler(async (query) => {
+    const result = await findRentals(query);
+    const dashboard = new URL("/dashboard/discover", base);
+    for (const [key, value] of Object.entries(result.query)) dashboard.searchParams.set(key, String(value));
+    const rows = result.listings.map(({ address, askingCents, kind }) => ({
+      title: address.slice(0, 60), subtitle: kind === "sale" ? "For sale" : "Monthly head lease",
+      trailing: money(askingCents),
+    })).slice(0, 5);
+    return textResult({ ...result, dashboardUrl: dashboard.href }, [
+      { type: "header", title: `${result.query.city} rental market`, trailing: result.benchmark?.quarter ?? "Rent data unavailable" },
+      { type: "stats", items: [
+        { label: "Asking rent / mo", value: result.benchmark ? money(result.benchmark.monthlyCents) : "Unavailable" },
+        { label: "Maintenance / mo", value: result.monthlyMaintenanceCents === null ? "Unavailable" : money(result.monthlyMaintenanceCents) },
+      ] },
+      { type: "list", rows: rows.length ? rows : [{ title: "Open the results for current listing searches" }] },
     ]);
   }));
   return server;

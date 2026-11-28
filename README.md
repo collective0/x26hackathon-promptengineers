@@ -3,14 +3,13 @@
 A three-person hackathon project for a voice-powered rental investment and
 property management assistant. Repository: https://github.com/collective0/x26hackathon-promptengineers
 
-## Current implementation
+## Try the MVP
 
-Next.js app with a public landing placeholder and a working sample property /
-budget planner at `/dashboard`. The property and planning APIs return actual
-calculations using three fictional properties and itemized sample upgrades.
-Phone voice mode at `/dashboard/voice` takes a spoken or typed budget and returns
-the property, improvement, all-in cost, annual ROI range and cash left. Both
-desktop MCP tools and the phone planner use the same sample calculations.
+Open the [live workspace](https://x26hackathon-promptengineers.vercel.app/dashboard).
+
+- **Portfolio and voice.** Save an Ontario address, rent, maintenance and other monthly costs. Add upgrade quotes with materials, labor and estimated monthly net benefit. In Voice mode, ask for the best return on a CAD budget. The planner gives the best eligible individual project for saved properties and reads the result aloud on browsers with speech playback. Saved properties persist in this browser.
+- **Rental search.** Select a nearby city and unit size or ask by voice. Turnover fetches the latest published Statistics Canada asking rent and applies an editable maintenance reserve. Use current REALTOR.ca listing searches and compare a candidate’s price, expenses and monthly cash flow. A licensed Repliers feed can populate listing cards when `REPLIERS_API_KEY` is configured.
+- **Calendar and documents.** Connect a Google or Outlook iCal subscription or import an `.ics` file. Select a rental event to start a payment reminder, prefilled unsigned Ontario standard lease or Form N4 preparation worksheet. Enter the tenant and confirm the dates and ledger before downloading. Drafts require review before signature or service.
 
 ## Start locally
 
@@ -25,17 +24,18 @@ Open [phone voice mode](http://127.0.0.1:3000/dashboard/voice) on this computer.
 Tap **Try $10,000** or ask “Which upgrade gives me the best ROI on $10,000?”
 For a physical phone, open the app at a trusted HTTPS address reachable by that
 phone. Keyboard input and the sample button also work when speech is unavailable.
-The [desktop VoiceOS setup prompt](integrations/voiceos/README.md) uses the
-MCP address on the same computer as the server.
+The [desktop VoiceOS setup](integrations/voiceos/README.md) uses the public MCP
+URL. Turn on spoken replies in VoiceOS Agent Mode to hear its answers.
 
 ## Phone microphone
 
-The live demo can transcribe short recordings on its host. Start a
+The Vercel app transcribes short English clips on the device, with a one-time
+model download on first use. Browser speech synthesis reads the answer. A local
+demo can transcribe recordings on its host. Start a
 [Whisper.cpp server](https://github.com/ggml-org/whisper.cpp/tree/master/examples/server)
 with an English model on `127.0.0.1:3017`, then set
 `TURNOVER_WHISPER_PORT=3017` before starting Turnover. Turnover accepts mono PCM
-clips up to 20 seconds and sends them to that loopback service. Without this
-setting, the phone page can use browser speech recognition where available.
+clips up to 20 seconds and sends them to that loopback service.
 
 ```sh
 npm run lint
@@ -54,9 +54,7 @@ npm test
 - [Codex and Claude team kickoff](docs/team/START_HERE.md)
 - [VoiceOS connector setup](integrations/voiceos/README.md)
 
-Each teammate clones this repository on their own machine, reads their brief,
-and works on their assigned branch. The files in this checkout are not necessarily
-published to GitHub yet; obtain the shared foundation commit before starting.
+Clone the shared GitHub repository and check out the branch assigned to your role.
 
 ## Integration status
 

@@ -1,6 +1,6 @@
 import { ValidationError } from "../planning/budget-plan.ts";
 
-export async function readBodyBytes(request: Request, maxBytes: number) {
+export async function readBodyBytes(request: { body: ReadableStream<Uint8Array> | null }, maxBytes: number) {
   if (!request.body) throw new ValidationError("The request body is required.");
   const reader = request.body.getReader();
   const chunks: Uint8Array[] = [];
@@ -23,8 +23,8 @@ export async function readBodyBytes(request: Request, maxBytes: number) {
   return bytes;
 }
 
-export async function readJsonBody(request: Request): Promise<unknown> {
-  const bytes = await readBodyBytes(request, 16384);
+export async function readJsonBody(request: Request, maxBytes = 16384): Promise<unknown> {
+  const bytes = await readBodyBytes(request, maxBytes);
   try { return JSON.parse(new TextDecoder().decode(bytes)); }
   catch { throw new ValidationError("Request body must contain valid JSON."); }
 }

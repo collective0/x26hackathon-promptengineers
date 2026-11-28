@@ -3,6 +3,8 @@ import { getSampleProperties, getSampleUpgrades, type UpgradeOption } from "../f
 
 export class ValidationError extends Error {}
 
+type PropertyCatalogue = { properties: PropertySummary[]; upgrades: UpgradeOption[] };
+
 export function validateBudgetRequest(value: unknown, properties = getSampleProperties()): Required<BudgetPlanRequest> {
   if (!value || typeof value !== "object" || Array.isArray(value)) throw new ValidationError("Provide a budget and selected property IDs.");
   const { budgetCents, propertyIds, objective = "annual-income" } = value as Record<string, unknown>;
@@ -36,8 +38,10 @@ function recommendation(option: UpgradeOption, properties: PropertySummary[]): U
     estimatedAnnualReturnPercent: { low: round(lowCents / totalCents * 100), high: round(highCents / totalCents * 100) },
     estimatedPaybackMonths: lowCents > 0 && highCents > 0 ? { low: round(totalCents / highCents * 12), high: round(totalCents / lowCents * 12) } : null,
     sources: property.sources,
-    assumptions: [
-      "Invented scenario, not a contractor quote, market prediction, or guaranteed return.",
+    assumptions: property.sources[0]?.kind === "user-provided" ? [
+      "Costs and recurring net benefits use your entries. Include incremental expenses and lost rent in your estimate.",
+    ] : [
+      "Fictional scenario with illustrative costs and returns.",
       "Annual net uplift includes modeled rent changes or savings less incremental ongoing expenses; it excludes appreciation and income tax.",
       "Assumes the work is permitted, feasible and completed between tenancies. Confirm actual costs, permissions and applicable rent rules before acting.",
       "Income benefits are assumed additive across different work groups; kitchen refresh and rebuild are mutually exclusive.",
@@ -45,12 +49,12 @@ function recommendation(option: UpgradeOption, properties: PropertySummary[]): U
   };
 }
 
-export function generateBudgetPlan(input: unknown): BudgetPlan {
-  const properties = getSampleProperties();
+export function generateBudgetPlan(input: unknown, catalogue?: PropertyCatalogue): BudgetPlan {
+  const properties = catalogue?.properties ?? getSampleProperties();
   const request = validateBudgetRequest(input, properties);
   const selected = properties.filter((p) => request.propertyIds.includes(p.id));
   const eligible = new Set(selected.filter((p) => p.strategy !== "lease-to-sublet" || p.subletPermission === "verified").map((p) => p.id));
-  const candidates = getSampleUpgrades().filter((option) => eligible.has(option.propertyId) && cost(option) <= request.budgetCents);
+  const candidates = (catalogue?.upgrades ?? getSampleUpgrades()).filter((option) => eligible.has(option.propertyId) && cost(option) <= request.budgetCents);
 
   // Exhaustive subset search is bounded by the seven fixed demo options. Revisit
   // this algorithm before accepting a provider-supplied or user-sized catalogue.
@@ -62,8 +66,8 @@ export function generateBudgetPlan(input: unknown): BudgetPlan {
     if (!bestCost) return true;
     if (request.objective === "highest-roi") {
       // Compare exact fractions before rounding percentages for display.
-      const difference = income * bestCost - bestIncome * spent;
-      return difference > 0 || (difference === 0 && spent < bestCost);
+      const difference = BigInt(income) * BigInt(bestCost) - BigInt(bestIncome) * BigInt(spent);
+      return difference > BigInt(0) || (difference === BigInt(0) && spent < bestCost);
     }
     return income > bestIncome || (income === bestIncome && spent < bestCost);
   }
@@ -79,7 +83,18 @@ export function generateBudgetPlan(input: unknown): BudgetPlan {
       visit(index + 1, [...chosen, candidate], new Set([...groups, candidate.group]), nextCost, income + candidate.annualNetIncrease.lowCents);
     }
   }
-  visit(0, [], new Set(), 0, 0);
+  if (catalogue) {
+    for (const option of candidates) {
+      const spent = cost(option);
+      if (improvesPlan(spent, option.annualNetIncrease.lowCents)) {
+        best = [option];
+        bestIncome = option.annualNetIncrease.lowCents;
+        bestCost = spent;
+      }
+    }
+  } else {
+    visit(0, [], new Set(), 0, 0);
+  }
   const recommendations = best.map((option) => recommendation(option, properties)).sort((a, b) => b.estimatedAnnualReturnPercent.low - a.estimatedAnnualReturnPercent.low || a.id.localeCompare(b.id));
   const highIncome = best.reduce((total, option) => total + option.annualNetIncrease.highCents, 0);
   const objective = request.objective;
@@ -87,17 +102,18 @@ export function generateBudgetPlan(input: unknown): BudgetPlan {
     currency: "CAD", objective, budgetCents: request.budgetCents, totalCostCents: bestCost,
     estimatedAnnualNetIncomeIncrease: { lowCents: bestIncome, highCents: highIncome },
     estimatedAnnualReturnPercent: bestCost ? { low: round(100 * bestIncome / bestCost), high: round(100 * highIncome / bestCost) } : null,
-    unallocatedCents: request.budgetCents - bestCost, recommendations, dataMode: "sample",
+    unallocatedCents: request.budgetCents - bestCost, recommendations, dataMode: catalogue ? "user-provided" : "sample",
     explanation: recommendations.length
       ? objective === "highest-roi"
         ? "This plan gives the highest estimated annual net income per dollar spent, using the lower end of each estimate. If returns tie, the plan keeps more of your budget available."
         : "This plan gives the largest estimated annual net income increase within your budget, using the lower end of each estimate. Ties favor the lower project cost."
       : "No eligible improvement fits this budget. Keep the budget unallocated or review the selected properties and permissions.",
     limitations: [
-      "All properties, prices and income benefits are fictional sample data; no live listings or quotes are connected.",
-      "This comparison covers only the supplied sample upgrades, assumes additive benefits and does not forecast appreciation, financing changes or future market conditions.",
-      "Estimates are illustrative, not a professional valuation or guaranteed investment outcome.",
-      ...(selected.some((p) => p.strategy === "lease-to-sublet" && p.subletPermission !== "verified") ? ["Garden Suite is excluded because permission to sublet and improve it has not been verified."] : []),
+      ...(catalogue ? ["Compares individual upgrades from your saved quotes. Annual ROI uses the monthly net benefit you entered and the total one-time cost."] : [
+        "Properties, prices and income benefits come from the fictional sample portfolio.",
+        "The sample comparison assumes independent upgrades have additive benefits.",
+      ]),
+      ...(selected.some((p) => p.strategy === "lease-to-sublet" && p.subletPermission !== "verified") ? ["Sublet properties require verified permission before their upgrades are eligible."] : []),
     ],
   };
 }

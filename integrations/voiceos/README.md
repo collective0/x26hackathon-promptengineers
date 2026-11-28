@@ -9,13 +9,17 @@ npm run dev -- --hostname 127.0.0.1 --port 3000
 
 ## Connect in Apps → Custom → Create
 
-Paste the MCP URL by itself to import the existing tools. Use `https://<your-host>/api/voiceos/mcp` for the published demo or `http://127.0.0.1:3000/api/voiceos/mcp` for the same computer as the local server. The read-only sample connector runs without an API key. Exact Windows screens depend on the installed build. [VoiceOS Studio quickstart](https://docs.voiceos.com/integrations/quickstart)
+Paste the MCP URL by itself to import the existing tools. Use `https://x26hackathon-promptengineers.vercel.app/api/voiceos/mcp` for the published demo or `http://127.0.0.1:3000/api/voiceos/mcp` for the same computer as the local server. Exact Windows screens depend on the installed build. [VoiceOS Studio quickstart](https://docs.voiceos.com/integrations/quickstart)
 
 If Studio asks for a description, use the following with your MCP URL.
 
 > Connect Turnover to the existing MCP server at [MCP URL]. When I ask where to invest a CAD budget, call `plan_improvements` with `budgetCad` in dollars and `objective` set to `highest-roi`. Use `list_properties` if you need property IDs. Tell me the property, upgrade, cost including labor, estimated annual ROI range and remaining cash. Identify the estimates as sample data and include the dashboard link.
 
 In the preview, ask **“I have $10,000. Which property upgrade has the best ROI and what would I have left?”** The sample answer is window and door sealing at Maple Duplex. The work costs $1,450 CAD including $600 labor, with an estimated 24.83–41.38% annual return on the upgrade cost and $8,550 left. The dashboard link includes the budget, properties and objective.
+
+Try **“Find two-bedroom properties to buy or lease near London, Ontario. Use Turnover for the latest asking rent and maintenance estimate, then find current listings with source links.”** The `find_rentals` tool returns the market and source links. VoiceOS can use web search for active listings when the licensed feed is absent. Enable **Spoken replies** in VoiceOS Agent Mode to hear answers. [VoiceOS spoken replies](https://www.voiceos.com/use-cases/writing-with-low-vision)
+
+Open the web voice page for ROI calculations against the real property figures and quotes saved in that browser.
 
 For an HTTPS reverse proxy or tunnel, start the production app with `TURNOVER_PUBLIC_ORIGIN` set to the exact HTTPS origin, with no trailing slash. Leave the public Host header intact. The connector uses that origin for the dashboard link and checks incoming Origin headers. On Vercel, the project and deployment hostnames are recognized from the platform's system variables.
 

@@ -25,7 +25,12 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
         Compare improvement options across your properties, including labor and
         materials, before deciding where to spend your budget.
       </p>
-      <Link href="/dashboard/voice" className="mt-5 inline-block rounded-full bg-slate-900 px-5 py-3 font-semibold text-white">Open phone voice mode</Link>
+      <nav className="mt-5 flex flex-wrap items-center gap-4" aria-label="Turnover workspace">
+        <Link href="/dashboard/voice" className="rounded-full bg-slate-900 px-5 py-3 font-semibold text-white">Open phone voice mode</Link>
+        <Link href="/dashboard/portfolio" className="font-semibold underline">Manage properties</Link>
+        <Link href="/dashboard/discover" className="font-semibold underline">Find rentals</Link>
+        <Link href="/dashboard/documents" className="font-semibold underline">Calendar and documents</Link>
+      </nav>
       <TurnoverController key={`${initialRequest.budgetCents}:${initialRequest.propertyIds.join(",")}:${initialRequest.objective}`} initialRequest={initialRequest} initialPlan={initialPlan} initialError={initialError} />
     </main>
   );

@@ -1,10 +1,11 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useMemo, useState, useSyncExternalStore, type FormEvent } from "react";
 import { usePortfolio } from "@/features/portfolio/portfolio-storage";
 import { generateRentalDraft, leaseSource, noticeInstructions, type DraftInput, type RentalDraft } from "@/lib/calendar/drafts";
 import { datePlusDays, type CalendarAction, type RentalEvent } from "@/lib/calendar/rental-calendar";
 import { downloadDraftPdf, downloadDraftText, downloadOntarioLease } from "./draft-download";
+import { readCalendarEvents, readCalendarText, saveCalendarEvents, subscribeCalendar } from "../../../public/dashboard/calendar-store.js";
 
 const input = "mt-1 block w-full rounded-lg border border-slate-400 bg-white px-3 py-2";
 const panel = "space-y-4 rounded-xl border border-slate-300 bg-white p-5";
@@ -25,12 +26,12 @@ function exampleCalendar(today: string) {
     "END:VCALENDAR"].join("\r\n");
 }
 
-function DraftForm({ initialAction, selected, today, onDraft }: {
-  initialAction: CalendarAction; selected: RentalEvent | null; today: string; onDraft: (draft: RentalDraft) => void;
+function DraftForm({ initialAction, initialPropertyId, selected, today, onDraft }: {
+  initialAction: CalendarAction; initialPropertyId?: string; selected: RentalEvent | null; today: string; onDraft: (draft: RentalDraft) => void;
 }) {
   const properties = usePortfolio();
   const [action, setAction] = useState(selected?.action ?? initialAction);
-  const [propertyId, setPropertyId] = useState("");
+  const [propertyId, setPropertyId] = useState(initialPropertyId ?? "");
   const [error, setError] = useState("");
   const property = properties.find((p) => p.id === propertyId);
   const eventDate = selected?.date ?? today;
@@ -63,7 +64,7 @@ function DraftForm({ initialAction, selected, today, onDraft }: {
         <option value="">Enter an address</option>{properties.map((item) => <option key={item.id} value={item.id}>{item.address}</option>)}
       </select></label>}
     </div>
-    <div key={propertyId} className="grid gap-4 sm:grid-cols-2">
+    <div key={property?.id ?? ""} className="grid gap-4 sm:grid-cols-2">
       <label>Landlord’s legal name<input name="landlord" className={input} maxLength={90} required /></label>
       <label>Tenant name(s)<input name="tenant" className={input} maxLength={90} required placeholder="Jane Example" /></label>
       <label>Street address and unit<input name="address" className={input} defaultValue={property?.address} maxLength={130} required /></label>
@@ -82,7 +83,7 @@ function DraftForm({ initialAction, selected, today, onDraft }: {
         <label>Overdue rent period ends<input name="periodEnd" className={input} type="date" required /></label>
         <label>Rent received for the period (CAD)<input name="paid" className={input} type="number" min="0" max="100000" step="0.01" defaultValue={0} required /></label>
         <label>Planned hand-delivery date<input name="delivery" className={input} type="date" min={today} defaultValue={today} required /></label>
-        <label>Proposed termination date<input name="termination" className={input} type="date" defaultValue={datePlusDays(today, 7)} required /></label>
+        <label>Proposed termination date<input name="termination" className={input} type="date" defaultValue={datePlusDays(today, 14)} required /></label>
       </>}
     </div>
     {action === "n4" && <div className="space-y-2 text-sm">
@@ -95,11 +96,16 @@ function DraftForm({ initialAction, selected, today, onDraft }: {
   </form>;
 }
 
-export function DocumentsWorkspace({ today }: { today: string }) {
+export function DocumentsWorkspace({ today, voiceEvent, initialPropertyId }: {
+  today: string; voiceEvent?: RentalEvent; initialPropertyId?: string;
+}) {
   const [calendarUrl, setCalendarUrl] = useState("");
   const [events, setEvents] = useState<RentalEvent[] | null>(null);
   const [checked, setChecked] = useState("");
-  const [selected, setSelected] = useState<RentalEvent | null>(null);
+  const savedCalendar = useSyncExternalStore(subscribeCalendar, readCalendarText, () => "[]");
+  const imported = useMemo(() => readCalendarEvents(savedCalendar), [savedCalendar]);
+  const visibleEvents = events ?? (imported.length ? imported : null);
+  const [selected, setSelected] = useState<RentalEvent | null>(voiceEvent ?? null);
   const [draft, setDraft] = useState<RentalDraft | null>(null);
   const [busy, setBusy] = useState(false);
   const [downloading, setDownloading] = useState(false);
@@ -115,6 +121,7 @@ export function DocumentsWorkspace({ today }: { today: string }) {
       const result = await response.json();
       if (!response.ok || !result.ok) throw new Error(result.error?.message ?? "The calendar could not be loaded.");
       setEvents(result.data.events);
+      if (!sample) saveCalendarEvents(result.data.events, format === "link" && typeof source === "string" ? source.trim() : null);
       setChecked(sample ? "Example events" : format === "link"
         ? `Calendar checked ${new Date(result.data.checkedAt).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}` : "Imported iCal export");
       setSelected(null); setDraft(null);
@@ -142,14 +149,15 @@ export function DocumentsWorkspace({ today }: { today: string }) {
         {busy ? <p>Reading calendar…</p> : checked && <p>{checked}</p>}
         {error && <p role="alert" className="text-red-800">{error}</p>}
       </div>
-      {events && (events.length ? <ul className="space-y-2">
-        {events.map((event) => <li key={event.id} className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-200 pt-2">
+      {visibleEvents && (visibleEvents.length ? <ul className="space-y-2">
+        {visibleEvents.map((event) => <li key={event.id} className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-200 pt-2">
           <span><strong>{event.title}</strong> · {event.date}</span>
           <button type="button" className="underline" onClick={() => { setSelected(event); setDraft(null); }}>Use event</button>
         </li>)}
       </ul> : <p>No rental events were found within the calendar window.</p>)}
     </section>
-    <DraftForm key={selected?.id ?? "manual"} initialAction="rent-reminder" selected={selected} today={today} onDraft={(next) => { setDraft(next); setDownloadError(""); }} />
+    <DraftForm key={selected?.id ?? "manual"} initialAction="rent-reminder" initialPropertyId={initialPropertyId}
+      selected={selected} today={today} onDraft={(next) => { setDraft(next); setDownloadError(""); }} />
     {draft && <section className={panel} aria-live="polite">
       <h2 className="text-xl font-semibold">{draft.title}</h2>
       <p className="font-semibold text-slate-700">Draft for review</p>

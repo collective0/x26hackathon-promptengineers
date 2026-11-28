@@ -81,8 +81,8 @@ export function generateRentalDraft(input: DraftInput, today = torontoDate()): R
     throw new ValidationError("Review the rent ledger and confirm an overdue balance for tenants still in possession.");
   }
   if (!d.periodStart || !d.periodEnd || d.periodEnd < d.periodStart || !d.deliveryDate || d.deliveryDate < today || d.deliveryDate <= d.eventDate
-      || !d.terminationDate || d.terminationDate < datePlusDays(d.deliveryDate, 7)) {
-    throw new ValidationError("Check the rent period and hand-delivery date. Use a termination date at least seven calendar days after planned hand delivery.");
+      || !d.terminationDate || d.terminationDate < datePlusDays(d.deliveryDate, 14)) {
+    throw new ValidationError("For monthly rent, check the rent period and choose a termination date at least 14 calendar days after planned hand delivery.");
   }
   return {
     title: "Ontario Form N4 preparation worksheet", filename: "turnover-ontario-n4-draft", fields: d, action: d.action, officialUrl: n4Source,

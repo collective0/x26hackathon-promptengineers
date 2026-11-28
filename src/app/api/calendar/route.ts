@@ -1,5 +1,6 @@
 import { readBodyBytes, readJsonBody } from "../../../lib/http/json-body.ts";
-import { CALENDAR_LIMIT, parseRentalCalendar, validateCalendarUrl } from "../../../lib/calendar/rental-calendar.ts";
+import { CALENDAR_LIMIT, parseRentalCalendar } from "../../../lib/calendar/rental-calendar.ts";
+import { fetchCalendarSource } from "../../../lib/calendar/feed.ts";
 import { ValidationError } from "../../../lib/planning/budget-plan.ts";
 
 const headers = { "Cache-Control": "no-store" };
@@ -14,10 +15,7 @@ export async function POST(request: Request) {
       if (!body || typeof body !== "object" || !("url" in body) || typeof body.url !== "string" || body.url.length > 2000) {
         throw new ValidationError("Enter an iCal subscription link or upload a calendar export.");
       }
-      const url = validateCalendarUrl(body.url);
-      const calendar = await fetch(url, { cache: "no-store", redirect: "error", signal: AbortSignal.timeout(8000) });
-      if (!calendar.ok) throw new Error("Calendar subscription failed");
-      source = new TextDecoder().decode(await readBodyBytes(calendar, CALENDAR_LIMIT));
+      source = await fetchCalendarSource(body.url);
     }
     return Response.json({ ok: true, data: { events: parseRentalCalendar(source), checkedAt: new Date().toISOString() } }, { headers });
   } catch (error) {

@@ -1,6 +1,7 @@
 import manifest from "./voiceos.integration.json" with { type: "json" };
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
+import { turnoverWidget } from "./result-widget.mjs";
 
 const range = z.object({ lowCents: z.number().finite(), highCents: z.number().finite() });
 const property = z.object({ id: z.string(), name: z.string(), estimatedMonthlyRent: range, estimatedMonthlyCashFlow: range }).passthrough();
@@ -57,29 +58,39 @@ export async function createTurnoverServer(baseUrl) {
   });
 }
 
-export function createToolServer(base, { listProperties, planImprovements, findRentals }) {
+/** @typedef {ReturnType<typeof import("../../src/lib/voice/workspace-tools.ts").workspaceTools>} WorkspaceTools */
+/** @param {string} base @param {{ listProperties: Function, planImprovements: Function, findRentals: Function,
+ * calendarEvents?: WorkspaceTools["calendarEvents"], prepareDocument?: WorkspaceTools["prepareDocument"] }} handlers */
+export function createToolServer(base, handlers) {
+  const { listProperties, planImprovements, findRentals, calendarEvents, prepareDocument } = handlers;
   const server = new McpServer({ name: "turnover", version: manifest.version });
+  const linked = Boolean(calendarEvents && prepareDocument);
   const safeHandler = (handler) => async (args) => {
     try { return await handler(args); }
     catch (error) { return { isError: true, content: [{ type: "text", text: error instanceof Error ? error.message : "The request failed. Please retry." }] }; }
   };
   const definition = (name) => manifest.tools.find((tool) => tool.name === name);
   server.registerTool("list_properties", {
-    title: definition("list_properties").title, description: definition("list_properties").description,
+    title: linked ? "List saved CRM properties" : definition("list_properties").title,
+    description: linked ? "Get this Turnover workspace's saved properties, including IDs, monthly rent, maintenance, expenses, cash flow and quote counts. Use this to match a property the user names." : definition("list_properties").description,
     inputSchema: z.object({}).strict(),
     annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
   }, safeHandler(async () => {
     const data = await listProperties();
-    return textResult({ ...data, notice: "Fictional sample data, not live property listings." }, [
-      { type: "header", title: "Turnover sample portfolio", trailing: "Fictional data" },
-      { type: "list", rows: data.properties.slice(0, 6).map((item) => ({ title: item.name.slice(0, 60), subtitle: `ID: ${item.id}`.slice(0, 72), trailing: `${money(item.estimatedMonthlyRent.lowCents)}/mo` })) },
+    const notice = linked ? "Figures from your saved CRM entries." : "Fictional sample data, not live property listings.";
+    const rows = data.properties.slice(0, 6).map((item) => ({ title: item.name.slice(0, 60),
+      subtitle: linked ? item.location : `ID: ${item.id}`.slice(0, 72), trailing: `${money(item.estimatedMonthlyRent.lowCents)}/mo` }));
+    return textResult({ ...data, notice }, [
+      { type: "header", title: linked ? "Turnover portfolio" : "Turnover sample portfolio", trailing: linked ? "Saved figures" : "Fictional data" },
+      { type: "list", rows: rows.length ? rows : [{ title: "Add a property in Turnover" }] },
     ]);
   }));
   server.registerTool("plan_improvements", {
-    title: definition("plan_improvements").title, description: definition("plan_improvements").description,
+    title: definition("plan_improvements").title,
+    description: linked ? "Compare upgrades from this workspace's saved quotes using a CAD budget. Omit IDs to compare all properties. Use highest-roi for return per dollar and annual-income for total annual gain. State the property, upgrade, labor, total, annual ROI and unspent cash." : definition("plan_improvements").description,
     inputSchema: z.object({
       budgetCad: z.number().min(0.01).max(1000000).refine((value) => Math.abs(value * 100 - Math.round(value * 100)) < 0.000001, "Use at most two decimal places.").describe(definition("plan_improvements").inputSchema.properties.budgetCad.description),
-      propertyIds: z.array(z.string()).min(1).max(20).optional().describe(definition("plan_improvements").inputSchema.properties.propertyIds.description),
+      propertyIds: z.array(z.string()).min(1).max(20).optional().describe(linked ? "Property IDs from list_properties. Omit to compare all saved properties." : definition("plan_improvements").inputSchema.properties.propertyIds.description),
       objective: z.enum(["highest-roi", "annual-income"]).optional().describe(definition("plan_improvements").inputSchema.properties.objective.description),
     }).strict(),
     annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
@@ -87,13 +98,26 @@ export function createToolServer(base, { listProperties, planImprovements, findR
     const ids = propertyIds ?? (await listProperties()).properties.map((item) => item.id);
     const request = { budgetCents: Math.round(budgetCad * 100), propertyIds: ids, objective };
     const plan = await planImprovements(request);
-    const dashboard = new URL("/dashboard", base);
+    const dashboard = new URL(linked ? "/dashboard/portfolio" : "/dashboard", base);
     dashboard.searchParams.set("budgetCents", String(request.budgetCents));
     dashboard.searchParams.set("propertyIds", ids.join(","));
     dashboard.searchParams.set("objective", plan.objective);
     const primaryStat = plan.objective === "highest-roi"
       ? { label: "Est. annual return", value: plan.estimatedAnnualReturnPercent ? `${plan.estimatedAnnualReturnPercent.low}–${plan.estimatedAnnualReturnPercent.high}%` : "N/A" }
       : { label: "Annual gain, low est.", value: money(plan.estimatedAnnualNetIncomeIncrease.lowCents) };
+    if (linked) {
+      const laborCents = plan.recommendations.reduce((sum, item) => sum + item.costs.laborCents, 0);
+      const first = plan.recommendations[0];
+      return textResult({ ...plan, laborCents, dashboardUrl: dashboard.href }, [
+        turnoverWidget({
+          title: first?.title ?? "No eligible upgrade fits",
+          source: "Turnover · Saved upgrade quotes",
+          detail: first ? `${first.propertyName} · ${money(plan.totalCostCents)} allocated` : "Your budget is still available.",
+          metrics: [primaryStat, { label: "Labor", value: money(laborCents) }, { label: "Cash left", value: money(plan.unallocatedCents) }],
+          url: dashboard.href, linkLabel: "Open itemized plan",
+        }),
+      ]);
+    }
     return textResult({ ...plan, dashboardUrl: dashboard.href, notice: "Fictional, read-only estimate. Open dashboardUrl to view this plan." }, [
       { type: "header", title: "Turnover improvement plan", trailing: "Sample estimate" },
       { type: "stats", items: [primaryStat, { label: "Allocated", value: money(plan.totalCostCents) }, { label: "Remaining", value: money(plan.unallocatedCents) }] },
@@ -101,10 +125,14 @@ export function createToolServer(base, { listProperties, planImprovements, findR
     ]);
   }));
   const rentalTool = definition("find_rentals");
+  const city = z.enum(rentalTool.inputSchema.properties.city.enum).describe(rentalTool.inputSchema.properties.city.description);
   server.registerTool("find_rentals", {
-    title: rentalTool.title, description: rentalTool.description,
+    title: rentalTool.title, description: linked
+      ? `${rentalTool.description} When the user asks nearby, omit city for a single saved city or give the relevant propertyId from list_properties.`
+      : rentalTool.description,
     inputSchema: z.object({
-      city: z.enum(rentalTool.inputSchema.properties.city.enum).describe(rentalTool.inputSchema.properties.city.description),
+      city: linked ? city.optional() : city,
+      ...(linked ? { propertyId: z.uuid().optional().describe("Saved property to use as the search location.") } : {}),
       bedrooms: z.number().int().min(0).max(3).optional(),
       housing: z.enum(["apartment", "house"]).optional(),
       strategy: z.enum(["both", "buy-to-rent", "lease-to-sublet"]).optional(),
@@ -119,6 +147,16 @@ export function createToolServer(base, { listProperties, planImprovements, findR
       title: address.slice(0, 60), subtitle: kind === "sale" ? "For sale" : "Monthly head lease",
       trailing: money(askingCents),
     })).slice(0, 5);
+    if (linked) return textResult({ ...result, dashboardUrl: dashboard.href }, [
+      turnoverWidget({ title: `${result.query.city} rental market`, source: result.benchmark?.quarter ?? "Turnover rental search",
+        detail: rows[0] ? `${rows[0].title} · ${rows[0].trailing}` : "Open the market report for current sale and lease search links.",
+        metrics: [
+          { label: "Asking rent / mo", value: result.benchmark ? money(result.benchmark.monthlyCents) : "Unavailable" },
+          { label: "Maintenance / mo", value: result.monthlyMaintenanceCents === null ? "Unavailable" : money(result.monthlyMaintenanceCents) },
+        ],
+        url: dashboard.href, linkLabel: "Open rental search",
+      }),
+    ]);
     return textResult({ ...result, dashboardUrl: dashboard.href }, [
       { type: "header", title: `${result.query.city} rental market`, trailing: result.benchmark?.quarter ?? "Rent data unavailable" },
       { type: "stats", items: [
@@ -128,5 +166,42 @@ export function createToolServer(base, { listProperties, planImprovements, findR
       { type: "list", rows: rows.length ? rows : [{ title: "Open the results for current listing searches" }] },
     ]);
   }));
+  if (calendarEvents && prepareDocument) {
+    const action = z.enum(["rent-reminder", "new-lease", "n4"]);
+    const readOnly = { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: true };
+    server.registerTool("list_calendar_events", {
+      title: "List rental calendar events",
+      description: "Look up rent due dates, upcoming new leases and recorded overdue-rent events. Use before drafting unless you already know the event ID. Mention when the result uses the last import because the live feed is unavailable.",
+      inputSchema: z.object({ action: action.optional(), withinDays: z.number().int().min(1).max(90).optional() }).strict(),
+      annotations: readOnly,
+    }, safeHandler(async (query) => {
+      const result = await calendarEvents(query);
+      return textResult(result, [
+        { type: "header", title: "Turnover rental calendar", trailing: result.calendarStatus === "live" ? "Live calendar" : "Imported events" },
+        { type: "list", rows: result.events.length ? result.events.slice(0, 6).map((event) => ({
+          title: event.title.slice(0, 60), subtitle: event.date,
+        })) : [{ title: "No matching rental events" }] },
+      ]);
+    }));
+    server.registerTool("prepare_rental_document", {
+      title: "Prepare a rental document",
+      description: "Prepare a rent reminder, Ontario standard lease draft, or N4 review worksheet using a saved property and calendar event. Find IDs with list_calendar_events and list_properties. Ask for missing identity fields to draft a reminder or lease, or open the prefilled review in Turnover. N4 requires human ledger review in Turnover. These tools generate review material only.",
+      inputSchema: z.object({
+        action: action.optional(), eventId: z.string().max(70).optional(), propertyId: z.uuid().optional(),
+        landlord: z.string().min(1).max(90).optional(), tenant: z.string().min(1).max(90).optional(),
+        postal: z.string().max(7).optional(), rentDay: z.number().int().min(1).max(28).optional(), termEnd: z.iso.date().optional(),
+      }).strict(),
+      annotations: readOnly,
+    }, safeHandler(async (query) => {
+      const result = await prepareDocument(query);
+      return textResult(result, [
+        turnoverWidget({ title: result.title, source: "Turnover · Draft for review",
+          detail: `${result.property} · ${result.event.date}. ${result.nextStep}`,
+          metrics: [{ label: "Recorded rent", value: money(result.rentCents) }],
+          url: result.dashboardUrl, linkLabel: "Open draft in Turnover",
+        }),
+      ]);
+    }));
+  }
   return server;
 }

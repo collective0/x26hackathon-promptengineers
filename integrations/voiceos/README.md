@@ -1,5 +1,19 @@
 # Connect Turnover to VoiceOS
 
+## Use your CRM in desktop VoiceOS
+
+1. Open **Connect VoiceOS** from the CRM, then choose **Create VoiceOS connection**. This syncs the properties, quotes and rental events in this browser to the private workspace.
+2. In VoiceOS, add a custom app using the listed **MCP URL**. Add a header named `Authorization` and paste the copied value including `Bearer`.
+3. In Agent Mode, ask **“Use Turnover to find the best upgrade for $1,000 CAD, including labor and cash left.”** The Turnover widget shows the result and opens the itemized plan in the CRM.
+
+Try **“Find homes to buy or lease near my London property and estimate rent and maintenance”** or **“Find my next lease signing and prepare its lease draft.”** Import a rental .ics calendar in **Documents**, or connect a Google Calendar or Outlook iCal feed to refresh it when VoiceOS asks. VoiceOS can also open a prefilled N4 preparation worksheet for review of recorded overdue rent.
+
+Edits made in the paired browser sync to VoiceOS. Use **Sync now** to retry a failed sync, **Replace VoiceOS key** to revoke the prior key, or **Disconnect** to remove VoiceOS access and the synced copy. Use the paired CRM browser to open a detailed plan or download a prepared form. Desktop VoiceOS can read its replies aloud when **Spoken replies** is enabled.
+
+On Vercel, connect a **private Blob store** to the web project. The connection sets `BLOB_STORE_ID` for Vercel OIDC authentication. For a single local server, set `TURNOVER_VOICEOS_DATA_DIR` to a private directory before starting Turnover.
+
+## Sample integration
+
 Use the published HTTPS address to connect from any device. For a local connection on the same computer as desktop VoiceOS, start Turnover with Node 24 and npm 11.
 
 ```sh

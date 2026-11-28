@@ -718,7 +718,7 @@ const icons=()=>window.lucide?.createIcons();
 const pages=[['planner','Investment planner','chart-no-axes-combined','Compare renovation and purchase returns using the same cash budget.'],['discover','Sample opportunities','map-pin','Review sample estimates, operating costs and sublet permission.'],['value','Property values','building-2','Review sample comparable sales and explore future scenarios.']];
 for(const [target,items] of [['investNav',pages]]){
   $(target).innerHTML=items.map(([id,title,symbol])=>'<button data-go="'+id+'">'+icon(symbol)+title+'</button>').join('')
-    + '<a class="crm-link" href="/dashboard/discover">Find rentals</a><a class="crm-link" href="/dashboard/documents">Documents</a><button type="button" id="navVoice" aria-controls="voiceBubble" aria-expanded="false">'+icon('mic')+'Voice Agent</button>';
+    + '<a class="crm-link" href="/dashboard/discover">Find rentals</a><a class="crm-link" href="/dashboard/documents">Documents</a><a class="crm-link" href="/dashboard/voiceos">Connect VoiceOS</a><button type="button" id="navVoice" aria-controls="voiceBubble" aria-expanded="false">'+icon('mic')+'Voice Agent</button>';
 }
 const initial={budget:10000,reserve:0,saved:[],tracked:false,findings:[],costs:{}};
 let state=structuredClone(initial);

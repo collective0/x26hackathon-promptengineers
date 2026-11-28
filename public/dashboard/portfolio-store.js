@@ -1,3 +1,5 @@
+import { syncVoiceOSWorkspace } from "./voiceos-sync.js";
+
 export const portfolioKey = "turnover:properties:1";
 export const portfolioChangeEvent = "turnover-properties-change";
 export const portfolioLimit = 20;
@@ -25,4 +27,5 @@ export function readPortfolioRecords() {
 export function writePortfolioRecords(records) {
   window.localStorage.setItem(portfolioKey, JSON.stringify(records));
   window.dispatchEvent(new Event(portfolioChangeEvent));
+  syncVoiceOSWorkspace({ portfolio: records });
 }

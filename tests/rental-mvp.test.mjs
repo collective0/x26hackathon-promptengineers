@@ -110,13 +110,13 @@ test("calendar import expands recurring rent and supports reviewed drafts withou
   const facts = {
     landlord: "Demo Landlord", tenant: "Jane Example", address: property.address, city: "London", postal: "N6A 1A1",
     eventDate: "2026-12-01", rentCents: 190000, termEnd: "", rentDay: 1,
-    periodStart: "2026-11-01", periodEnd: "2026-11-30", paidCents: 100000, deliveryDate: today, terminationDate: "2026-12-05",
+    periodStart: "2026-11-01", periodEnd: "2026-11-30", paidCents: 100000, deliveryDate: today, terminationDate: "2026-12-12",
     confirmedArrears: true,
   };
   assert.match(generateRentalDraft({ ...facts, action: "rent-reminder" }, today).sections[0].lines[1], /2026-12-01/);
   assert.equal(generateRentalDraft({ ...facts, action: "new-lease" }, today).officialUrl.includes("047-2229"), true);
   assert.throws(() => generateRentalDraft({ ...facts, action: "n4" }, today), /overdue balance/);
-  assert.throws(() => generateRentalDraft({ ...facts, action: "n4", eventDate: "2026-11-01", terminationDate: "2026-12-04" }, today), /seven/);
+  assert.throws(() => generateRentalDraft({ ...facts, action: "n4", eventDate: "2026-11-01", terminationDate: "2026-12-11" }, today), /14 calendar days/);
   assert.match(JSON.stringify(generateRentalDraft({ ...facts, action: "n4", eventDate: "2026-11-01" }, today).sections), /Rent owing  CAD \$900\.00/);
 });
 

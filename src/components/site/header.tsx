@@ -87,7 +87,9 @@ export function SiteHeader() {
               Connect VoiceOS
             </Link>
             <span className="h-4 w-px bg-white/25" />
-            <span className="label text-[0.75rem] font-medium text-bronze-3">Terminal X26 Hackathon</span>
+            <Link href="/#briefing" className="transition-colors duration-500 hover:text-white">
+              The morning debrief
+            </Link>
           </div>
         </div>
 

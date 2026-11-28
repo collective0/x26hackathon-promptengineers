@@ -39,7 +39,8 @@ export function Hero() {
           />
         </motion.div>
       </motion.div>
-      <div aria-hidden className="absolute inset-0 bg-[linear-gradient(180deg,rgba(13,12,11,0.74)_0%,rgba(13,12,11,0.36)_30%,rgba(13,12,11,0.4)_60%,rgba(13,12,11,0.82)_100%)]" />
+      <div aria-hidden className="absolute inset-0 bg-[radial-gradient(ellipse_at_50%_42%,rgba(10,9,8,0.5)_0%,rgba(10,9,8,0)_62%)]" />
+      <div aria-hidden className="absolute inset-0 bg-[linear-gradient(180deg,rgba(13,12,11,0.78)_0%,rgba(13,12,11,0.52)_28%,rgba(13,12,11,0.56)_58%,rgba(13,12,11,0.86)_100%)]" />
 
       <motion.div style={{ y: contentY }} className="wrap relative flex flex-col items-center pb-28 pt-[170px] text-center">
         <Words

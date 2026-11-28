@@ -103,7 +103,14 @@ const percentOut = (r: Range) => ({
   label: finiteRange(r) ? pctRange(r) : "not recoverable",
 });
 
-const sentences = (...parts: Array<string | false | undefined>) => parts.filter(Boolean).join(" ");
+const cap = (s: string) => (s ? s[0].toUpperCase() + s.slice(1) : s);
+
+/** Joins spoken sentences, capitalising each one — nicknames start with "the". */
+const sentences = (...parts: Array<string | false | undefined>) =>
+  parts
+    .filter((p): p is string => Boolean(p))
+    .map(cap)
+    .join(" ");
 
 const joinList = (parts: string[]) =>
   parts.length <= 1 ? (parts[0] ?? "") : `${parts.slice(0, -1).join(", ")} and ${parts[parts.length - 1]}`;
@@ -254,6 +261,12 @@ const FILTER_NAMES = Object.keys(FILTERS) as FilterName[];
 
 const GOALS = ["roi", "payback", "uplift"] as const;
 type Goal = (typeof GOALS)[number];
+
+const GOAL_PHRASE: Record<Goal, string> = {
+  roi: "the most cash flow for each dollar spent",
+  payback: "the fastest payback",
+  uplift: "the biggest rent increase",
+};
 
 const BUDGET_MIN = 1000;
 const BUDGET_MAX = 250000;
@@ -576,7 +589,7 @@ export const TOOLS: ToolDefinition[] = [
       const picks = plan.selected.map((i) => `${i.upgrade.title.toLowerCase()} at ${i.property.nickname}`);
       const spoken = plan.selected.length
         ? sentences(
-            `With ${cad(rounded)} and a ${goal} goal, the strongest estimated return is ${joinList(picks)}: about ${cadRange(plan.totals.cost, 100)} all in, ${cadRange(plan.totals.annualUplift, 10)} more cash flow a year, paying back in ${yearsRange(plan.totals.paybackYears)}.`,
+            `With ${cad(rounded)}, going for ${GOAL_PHRASE[goal]}, put it into ${joinList(picks)}: about ${cadRange(plan.totals.cost, 100)} all in, ${cadRange(plan.totals.annualUplift, 10)} more cash flow a year, paying back in ${yearsRange(plan.totals.paybackYears)}.`,
             plan.totals.unspent > 0
               ? `That leaves ${cad(plan.totals.unspent)} of the budget unspent.`
               : "That puts the whole budget to work.",

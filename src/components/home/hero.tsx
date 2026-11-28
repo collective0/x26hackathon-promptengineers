@@ -57,11 +57,11 @@ export function Hero() {
         <AskBar show={show} />
 
         <Reveal show={show} delay={1.75} y={10} className="mt-7 flex flex-wrap items-center justify-center gap-x-9 gap-y-4">
-          <Link href="/crm" className="label flex items-center gap-2.5 text-white/85 transition-colors duration-500 hover:text-white">
+          <Link href="/#briefing" className="label flex items-center gap-2.5 text-white/85 transition-colors duration-500 hover:text-white">
             <LayoutGrid className="h-4 w-4 text-bronze-3" strokeWidth={1.8} />
-            Browse properties
+            Hear the debrief
           </Link>
-          <Link href="/crm/planner?budget=10000" className="label flex items-center gap-2.5 text-white/85 transition-colors duration-500 hover:text-white">
+          <Link href="/planner?budget=10000" className="label flex items-center gap-2.5 text-white/85 transition-colors duration-500 hover:text-white">
             <SlidersHorizontal className="h-4 w-4 text-bronze-3" strokeWidth={1.8} />
             Plan a $10,000 budget
           </Link>

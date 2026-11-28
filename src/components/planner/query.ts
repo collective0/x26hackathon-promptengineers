@@ -1,12 +1,12 @@
 import type { PlanGoal } from "@/contracts/property";
 
 /**
- * The planner's address is its state: `/crm/planner?budget=10000&goal=roi`.
+ * The planner's address is its state: `/planner?budget=10000&goal=roi`.
  * The server reads it, the client writes it back, and the assistant opens the
  * same links, so this module is shared by both sides and holds no React code.
  */
 
-export const PLANNER_PATH = "/crm/planner";
+export const PLANNER_PATH = "/planner";
 
 export const BUDGET_MIN = 1_000;
 export const BUDGET_MAX = 250_000;

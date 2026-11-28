@@ -6,6 +6,7 @@ import { animate, motion, useInView, useMotionTemplate, useMotionValue, useTrans
 import { ArrowRight, Search } from "lucide-react";
 import { useEffect, useRef } from "react";
 import { Reveal, Words } from "@/components/ui/reveal";
+import { SayThis } from "@/components/ui/say-this";
 import { PROPERTIES } from "@/lib/data/properties";
 import { DEFAULT_ASSUMPTIONS, cashFlow, cashFlowRange } from "@/lib/finance";
 import { cad, cadRange, cadSignedRange } from "@/lib/format";
@@ -66,11 +67,12 @@ export function BeyondListing() {
               vacancy, taxes, insurance, maintenance and financing. Change an assumption and the numbers move with it.
             </p>
           </Reveal>
-          <Reveal delay={0.3} className="mt-10">
-            <Link href={`/crm/${example.slug}#cash-flow`} className="btn btn-metal btn-lg">
-              See a worked example
+          <Reveal delay={0.3} className="mt-10 flex flex-wrap items-center gap-4">
+            <Link href="/planner?budget=10000" className="btn btn-metal btn-lg">
+              Put a budget against it
               <ArrowRight strokeWidth={1.8} />
             </Link>
+            <SayThis phrase="What does the Annex duplex actually earn?" />
           </Reveal>
         </div>
 

@@ -1,8 +1,8 @@
 import type { Metadata } from "next";
 import { Suspense, ViewTransition } from "react";
-import { Planner } from "@/components/crm/planner/planner";
-import { PlannerSkeleton } from "@/components/crm/planner/planner-skeleton";
-import { parsePlannerQuery } from "@/components/crm/planner/query";
+import { Planner } from "@/components/planner/planner";
+import { PlannerSkeleton } from "@/components/planner/planner-skeleton";
+import { parsePlannerQuery } from "@/components/planner/query";
 import { PageHero } from "@/components/ui/page-hero";
 import { SAMPLE_SOURCE, getProperties } from "@/lib/data";
 
@@ -19,7 +19,7 @@ export default function PlannerPage({ searchParams }: { searchParams: SearchPara
     <>
       <PageHero
         image="/images/hero/planner.jpg"
-        crumbs={[{ label: "Home", href: "/" }, { label: "CRM", href: "/crm" }, { label: "Planner" }]}
+        crumbs={[{ label: "Home", href: "/" }, { label: "Planner" }]}
         title={[{ text: "Where should" }, { text: "the next dollar go?", bold: true }]}
         subtitle="Name a budget and TurnOver costs every upgrade across the properties you own, then shows the combination estimated to do the most with it."
       />

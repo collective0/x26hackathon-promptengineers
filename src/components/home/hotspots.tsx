@@ -6,6 +6,7 @@ import { AnimatePresence, motion } from "motion/react";
 import { ArrowRight, ArrowUpRight, Bath, CookingPot, Grid2x2, ThermometerSun, Wallet, WashingMachine, type LucideIcon } from "lucide-react";
 import { useState } from "react";
 import { EASE_OUT, Reveal, Words } from "@/components/ui/reveal";
+import { SayThis } from "@/components/ui/say-this";
 import { PROPERTIES } from "@/lib/data/properties";
 import { DEFAULT_ASSUMPTIONS, upgradeEconomics } from "@/lib/finance";
 import { cadRange, pctRange, yearsRange } from "@/lib/format";
@@ -67,11 +68,12 @@ export function Hotspots() {
                 labour, permits, contingency and rent lost during the work, then ranks them by estimated return.
               </p>
             </Reveal>
-            <Reveal delay={0.25} className="mt-7">
-              <Link href="/crm/planner?budget=10000" className="btn btn-metal btn-lg">
+            <Reveal delay={0.25} className="mt-7 flex flex-wrap items-center gap-4">
+              <Link href="/planner?budget=10000" className="btn btn-metal btn-lg">
                 Open the planner
                 <ArrowRight strokeWidth={1.8} />
               </Link>
+              <SayThis phrase="I have $10,000. Which of my properties should I improve?" />
             </Reveal>
           </div>
         </div>
@@ -168,7 +170,7 @@ function EstimateCard({ active, Icon }: { active: (typeof DETAILS)[number]; Icon
           </div>
         ))}
       </dl>
-      <Link href={`/crm/${active.property.slug}#upgrades`} className="link-arrow mt-6">
+      <Link href="/planner?budget=10000" className="link-arrow mt-6">
         See the breakdown
         <span className="btn btn-orb h-11 w-11">
           <ArrowUpRight strokeWidth={1.8} />

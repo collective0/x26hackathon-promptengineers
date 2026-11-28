@@ -1,12 +1,10 @@
 import { BeyondListing } from "@/components/home/beyond-listing";
-import { Closing } from "@/components/home/closing";
-import { Featured } from "@/components/home/featured";
+import { Briefing } from "@/components/home/briefing";
 import { Hero } from "@/components/home/hero";
 import { Hotspots } from "@/components/home/hotspots";
-import { HowItWorks } from "@/components/home/how-it-works";
 import { Intro } from "@/components/home/intro";
 import { Markets } from "@/components/home/markets";
-import { Principles } from "@/components/home/principles";
+import { VoiceFirst } from "@/components/home/voice-first";
 
 export default function HomePage() {
   return (
@@ -14,13 +12,12 @@ export default function HomePage() {
       {/* Intro comes first so it claims the stage before the hero mounts. */}
       <Intro />
       <Hero />
+      {/* Everything below answers one spoken question. */}
+      <VoiceFirst />
+      <Briefing />
+      <Hotspots />
       <BeyondListing />
       <Markets />
-      <Featured />
-      <Hotspots />
-      <HowItWorks />
-      <Principles />
-      <Closing />
     </>
   );
 }

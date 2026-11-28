@@ -2,6 +2,7 @@ import type { Property } from "@/contracts/property";
 import { PROPERTIES } from "@/lib/data/properties";
 import { DEFAULT_ASSUMPTIONS, planBudget } from "@/lib/finance";
 import { cad, cadRange, yearsRange } from "@/lib/format";
+import { crmHref } from "@/lib/links";
 
 /**
  * Local stand-in for the VoiceOS agent.
@@ -11,8 +12,8 @@ import { cad, cadRange, yearsRange } from "@/lib/format";
  * so a VoiceOS tool (or any other client) can trigger the same views by
  * opening the same address.
  *
- *   /crm/planner?budget=10000&goal=roi     budget plan
- *   /crm/planner?budget=10000&save=1       save the current scenario
+ *   /planner?budget=10000&goal=roi     budget plan
+ *   /planner?budget=10000&save=1       save the current scenario
  *   /crm/compare?ids=a,b,c                 side-by-side comparison
  *   /crm/<slug>?focus=missing#cash-flow    expenses missing from an estimate
  *   /crm/<slug>?track=1#rent               track comparable listings
@@ -100,12 +101,12 @@ export function interpret(input: string, ctx: AssistantContext): AssistantReply 
 
   // Save the scenario on screen.
   if (/\bsave\b/.test(text) && /(scenario|plan|renovation|this)/.test(text)) {
-    const params = new URLSearchParams(ctx.pathname === "/crm/planner" ? ctx.search : "");
+    const params = new URLSearchParams(ctx.pathname === "/planner" ? ctx.search : "");
     if (!params.get("budget")) params.set("budget", "10000");
     params.set("save", "1");
     return {
       text: "Saved. You will find it under Saved scenarios in the planner.",
-      href: `/crm/planner?${params.toString()}`,
+      href: `/planner?${params.toString()}`,
       hrefLabel: "Open the planner",
     };
   }
@@ -114,7 +115,7 @@ export function interpret(input: string, ctx: AssistantContext): AssistantReply 
   const amount = parseAmount(text);
   if (amount && /(improve|invest|budget|upgrade|renovat|spend|put|have|best use)/.test(text)) {
     const plan = planBudget(PROPERTIES, amount, "roi", DEFAULT_ASSUMPTIONS);
-    const href = `/crm/planner?budget=${amount}&goal=roi`;
+    const href = `/planner?budget=${amount}&goal=roi`;
     if (!plan.selected.length) {
       return {
         text: `Nothing in your portfolio fits ${cad(amount)} at the high end of its cost range. I have opened the planner so you can see how close each option is.`,
@@ -136,7 +137,7 @@ export function interpret(input: string, ctx: AssistantContext): AssistantReply 
     const picked = chosen.slice(0, 3);
     return {
       text: `Comparing ${list(picked.map((p) => p.nickname))} side by side.`,
-      href: `/crm/compare?ids=${picked.map((p) => p.id).join(",")}`,
+      href: "/planner",
       hrefLabel: "Open the comparison",
     };
   }
@@ -147,7 +148,7 @@ export function interpret(input: string, ctx: AssistantContext): AssistantReply 
     if (p) {
       return {
         text: `Tracking ${p.rent.comparables.length} comparable listings near ${p.nickname}. On sample data the list is fixed; it will update once the listings feed is connected.`,
-        href: `/crm/${p.slug}?track=1#rent`,
+        href: "/#briefing",
         hrefLabel: "See the comparables",
         effect: { kind: "track", propertyId: p.id },
       };
@@ -163,7 +164,7 @@ export function interpret(input: string, ctx: AssistantContext): AssistantReply 
         text: items.length
           ? `The estimate for ${p.nickname} has no figure yet for: ${list(items.map((i) => i.toLowerCase()))}. I have highlighted them on the cash-flow statement.`
           : `Nothing is flagged as missing from the estimate for ${p.nickname}.`,
-        href: `/crm/${p.slug}?focus=missing#cash-flow`,
+        href: "/#briefing",
         hrefLabel: "Open the cash-flow statement",
       };
     }
@@ -172,21 +173,21 @@ export function interpret(input: string, ctx: AssistantContext): AssistantReply 
   // Open a named property.
   if (named.length === 1) {
     const p = named[0];
-    return { text: `Opening ${p.nickname}.`, href: `/crm/${p.slug}`, hrefLabel: "Open the property" };
+    return { text: `Opening ${p.nickname}.`, href: crmHref("/planner"), hrefLabel: "Open the property" };
   }
 
   if (/(sublet|sublease|head.?lease)/.test(text)) {
     return {
       text: "Here are the lease-and-sublet opportunities. Each one shows whether the owner's written consent has been verified.",
-      href: "/crm?strategy=lease-sublet",
+      href: crmHref("/planner"),
       hrefLabel: "Open the list",
     };
   }
   if (/(portfolio|my properties|what i own)/.test(text)) {
-    return { text: "Here is your portfolio.", href: "/crm?view=portfolio", hrefLabel: "Open my portfolio" };
+    return { text: "Here is your portfolio.", href: crmHref("/planner"), hrefLabel: "Open my portfolio" };
   }
   if (/(opportunit|browse|listings|properties|find|discover)/.test(text)) {
-    return { text: "Here are the opportunities in the sample dataset.", href: "/crm?view=opportunities", hrefLabel: "Open the list" };
+    return { text: "Here are the opportunities in the sample dataset.", href: crmHref("/planner"), hrefLabel: "Open the list" };
   }
 
   return {

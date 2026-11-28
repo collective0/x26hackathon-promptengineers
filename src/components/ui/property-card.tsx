@@ -5,6 +5,7 @@ import { ArrowUpRight, MapPin } from "lucide-react";
 import type { Property } from "@/contracts/property";
 import { DEFAULT_ASSUMPTIONS, cashFlowRange } from "@/lib/finance";
 import { STRATEGY_LABEL, TYPE_LABEL, cad, cadCompactSignedRange, cadRange } from "@/lib/format";
+import { crmHref } from "@/lib/links";
 import { SaveButton } from "./save-button";
 
 type Props = {
@@ -23,7 +24,7 @@ type Props = {
 export function PropertyCard({ property: p, sizes, preload, className }: Props) {
   const flow = cashFlowRange(p, DEFAULT_ASSUMPTIONS);
   const flowTone = flow.high < 0 ? "text-bad" : flow.low < 0 ? "text-warn" : "text-good";
-  const href = `/crm/${p.slug}`;
+  const href = crmHref("/planner");
 
   return (
     <article className={`group relative flex flex-col ${className ?? ""}`}>

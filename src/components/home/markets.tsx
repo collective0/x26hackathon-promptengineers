@@ -7,9 +7,11 @@ import { ArrowUpRight, Building2, GraduationCap, TrainFront } from "lucide-react
 import { useMemo, useState } from "react";
 import type { DemandAnchor, Property } from "@/contracts/property";
 import { EASE_OUT, Reveal, Words } from "@/components/ui/reveal";
+import { SayThis } from "@/components/ui/say-this";
 import { DEMAND_ANCHORS, PROPERTIES } from "@/lib/data/properties";
 import geo from "@/lib/data/toronto-dots.json";
 import { STATUS_LABEL, TYPE_LABEL, haversineKm, km } from "@/lib/format";
+import { crmHref } from "@/lib/links";
 
 /**
  * The demand map: Toronto drawn as a field of dots (from the City's open
@@ -87,23 +89,24 @@ export function Markets() {
   const origin = PINS[0];
 
   return (
-    <section id="markets" className="section overflow-hidden bg-mist">
-      <div className="wrap grid items-center gap-x-10 gap-y-14 lg:grid-cols-[minmax(0,0.82fr)_minmax(0,1.5fr)]">
+    <section id="markets" className="overflow-hidden bg-mist py-[clamp(56px,6vw,84px)]">
+      <div className="wrap grid items-center gap-x-10 gap-y-10 lg:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)]">
         <div>
           <Words
             className="h-section"
-            lines={[{ text: "Every property," }, { text: "in its neighbourhood.", bold: true }]}
+            lines={[{ text: "Every property," }, { text: "in its corner of the GTA.", bold: true }]}
           />
           <Reveal delay={0.2}>
             <p className="lead mt-6 max-w-[30rem]">
-              Ten sample properties across Toronto, each measured against the transit, campuses and jobs around it.
+              Ten sample properties across the GTA, each measured against the transit, campuses and jobs around it.
+              Ask about any of them by name.
             </p>
           </Reveal>
 
           <Reveal delay={0.3} className="mt-9">
             <Link
-              href={`/crm/${active.property.slug}`}
-              className="group relative block aspect-[4/3] max-w-[470px] overflow-hidden rounded-card bg-night"
+              href={crmHref("/planner")}
+              className="group relative block aspect-[4/3] max-w-[400px] overflow-hidden rounded-card bg-night"
             >
               <AnimatePresence initial={false}>
                 <motion.div
@@ -138,7 +141,10 @@ export function Markets() {
             </Link>
           </Reveal>
 
-          <Reveal delay={0.4} className="mt-6">
+          <Reveal delay={0.35} className="mt-6">
+            <SayThis phrase="How far is the Annex duplex from the subway?" />
+          </Reveal>
+          <Reveal delay={0.4} className="mt-4">
             <div className="no-scrollbar -mx-[var(--gutter)] flex gap-2 overflow-x-auto px-[var(--gutter)] lg:mx-0 lg:flex-wrap lg:px-0" role="group" aria-label="Choose a property">
               {PINS.map(({ property }) => (
                 <button
@@ -157,7 +163,7 @@ export function Markets() {
 
         <div>
           <motion.div
-            className="relative mx-auto w-full max-w-[900px]"
+            className="relative mx-auto w-full max-w-[620px]"
             style={{ aspectRatio: `${W} / ${H}` }}
             initial={{ clipPath: `circle(9% at ${pctX(origin.x)} ${pctY(origin.y)})`, opacity: 0.6 }}
             whileInView={{ clipPath: `circle(150% at ${pctX(origin.x)} ${pctY(origin.y)})`, opacity: 1 }}

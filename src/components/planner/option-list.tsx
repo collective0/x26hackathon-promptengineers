@@ -10,6 +10,7 @@ import { EASE_OUT, Reveal } from "@/components/ui/reveal";
 import { ConfidenceDots } from "@/components/ui/source-note";
 import { planKey } from "@/lib/finance";
 import { cad, cadRange, pctRange, yearsRange } from "@/lib/format";
+import { crmHref } from "@/lib/links";
 import { goalLabel } from "./query";
 import { roundTo, upperFirst, weeks } from "./text";
 
@@ -99,7 +100,7 @@ type RowProps = {
 
 function OptionRow({ item, rank, budget, contingencyPct, open, onToggle, panelId }: RowProps) {
   const { upgrade, property, breakdown } = item;
-  const href = `/crm/${property.slug}#upgrades`;
+  const href = crmHref("/planner");
   const over = roundTo(item.cost.high - budget, 10);
 
   return (

@@ -2,32 +2,24 @@
 
 import Link from "next/link";
 import { AnimatePresence, motion } from "motion/react";
-import { ChevronDown, Heart, LayoutGrid, Menu, X } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { LayoutGrid, Menu, X } from "lucide-react";
+import { useEffect, useState } from "react";
 import { useIntroPhase } from "@/lib/intro-store";
+import { crmHref, crmIsExternal } from "@/lib/links";
 import { EASE_OUT } from "@/components/ui/reveal";
 import { Mark, Wordmark } from "./logo";
 
-const PROPERTY_LINKS = [
-  { href: "/crm", label: "All properties", hint: "Everything in the sample dataset" },
-  { href: "/crm?view=portfolio", label: "My portfolio", hint: "The three properties you own" },
-  { href: "/crm?view=opportunities", label: "Opportunities", hint: "Properties you are watching or analyzing" },
-  { href: "/crm?strategy=lease-sublet", label: "Lease and sublet", hint: "Only with the owner's written consent" },
-];
-
 const NAV = [
-  { href: "/crm/planner", label: "Planner" },
-  { href: "/crm/compare", label: "Compare" },
-  { href: "/#how", label: "How it works" },
-  { href: "/#principles", label: "Principles" },
+  { href: "/#voice", label: "Voice" },
+  { href: "/#briefing", label: "Debrief" },
+  { href: "/planner", label: "Planner" },
+  { href: "/voice", label: "Connect VoiceOS" },
 ];
 
 export function SiteHeader() {
   const phase = useIntroPhase();
   const [scrolled, setScrolled] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
-  const [dropOpen, setDropOpen] = useState(false);
-  const dropRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     const onScroll = () => setScrolled(window.scrollY > 24);
@@ -38,20 +30,10 @@ export function SiteHeader() {
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") {
-        setDropOpen(false);
-        setMenuOpen(false);
-      }
-    };
-    const onDown = (e: PointerEvent) => {
-      if (dropRef.current && !dropRef.current.contains(e.target as Node)) setDropOpen(false);
+      if (e.key === "Escape") setMenuOpen(false);
     };
     window.addEventListener("keydown", onKey);
-    window.addEventListener("pointerdown", onDown);
-    return () => {
-      window.removeEventListener("keydown", onKey);
-      window.removeEventListener("pointerdown", onDown);
-    };
+    return () => window.removeEventListener("keydown", onKey);
   }, []);
 
   useEffect(() => {
@@ -100,16 +82,12 @@ export function SiteHeader() {
             <span className="mx-2 h-3.5 w-px bg-white/25" />
             Estimates for planning, not an appraisal
           </p>
-          <div className="flex items-center gap-6 text-white/85">
-            <Link href="/#how" className="transition-colors duration-500 hover:text-white">
-              How it works
-            </Link>
-            <Link href="/#principles" className="transition-colors duration-500 hover:text-white">
-              Principles
+          <div className="flex items-center gap-5 text-white/85">
+            <Link href="/voice" className="transition-colors duration-500 hover:text-white">
+              Connect VoiceOS
             </Link>
             <span className="h-4 w-px bg-white/25" />
-            <span className="label text-[0.75rem] font-medium">EN</span>
-            <span className="label text-[0.75rem] font-medium">CAD</span>
+            <span className="label text-[0.75rem] font-medium text-bronze-3">Terminal X26 Hackathon</span>
           </div>
         </div>
 
@@ -122,45 +100,6 @@ export function SiteHeader() {
           </Link>
 
           <nav aria-label="Main" className="hidden items-center gap-9 lg:flex">
-            <div ref={dropRef} className="relative" onMouseEnter={() => setDropOpen(true)} onMouseLeave={() => setDropOpen(false)}>
-              <button
-                type="button"
-                className={`${navLink} flex items-center gap-1.5 after:scale-x-100`}
-                aria-expanded={dropOpen}
-                aria-controls="nav-properties"
-                onClick={() => setDropOpen((v) => !v)}
-              >
-                Properties
-                <ChevronDown className={`h-3.5 w-3.5 transition-transform duration-500 ${dropOpen ? "rotate-180" : ""}`} strokeWidth={1.8} />
-              </button>
-              <AnimatePresence>
-                {dropOpen ? (
-                  <motion.div
-                    id="nav-properties"
-                    initial={{ opacity: 0, y: 10, filter: "blur(6px)" }}
-                    animate={{ opacity: 1, y: 0, filter: "blur(0px)" }}
-                    exit={{ opacity: 0, y: 6, filter: "blur(4px)" }}
-                    transition={{ duration: 0.45, ease: EASE_OUT }}
-                    className="absolute left-1/2 top-full w-[340px] -translate-x-1/2 pt-4"
-                  >
-                    <ul className="overflow-hidden rounded-[18px] border border-line bg-white p-2 text-ink shadow-float">
-                      {PROPERTY_LINKS.map((l) => (
-                        <li key={l.href}>
-                          <Link
-                            href={l.href}
-                            onClick={() => setDropOpen(false)}
-                            className="block rounded-xl px-4 py-3 transition-colors duration-500 hover:bg-mist"
-                          >
-                            <span className="block font-display text-[0.98rem] font-medium">{l.label}</span>
-                            <span className="note block">{l.hint}</span>
-                          </Link>
-                        </li>
-                      ))}
-                    </ul>
-                  </motion.div>
-                ) : null}
-              </AnimatePresence>
-            </div>
             {NAV.map((n) => (
               <Link key={n.href} href={n.href} className={navLink}>
                 {n.label}
@@ -169,15 +108,15 @@ export function SiteHeader() {
           </nav>
 
           <div className="flex items-center gap-3 sm:gap-4">
+            <span className={`label hidden text-[0.72rem] lg:block ${light ? "text-mute" : "text-white/70"}`}>
+              Terminal X26 Hackathon
+            </span>
+            <span aria-hidden className="hidden h-6 w-px bg-current opacity-30 lg:block" />
             <Link
-              href="/crm?view=saved"
-              aria-label="Saved properties"
-              className="hidden h-10 w-10 place-items-center rounded-full transition-colors duration-500 hover:bg-current/10 sm:grid"
+              href={crmHref()}
+              {...(crmIsExternal ? { target: "_blank", rel: "noreferrer" } : {})}
+              className="group hidden items-center gap-3 rounded-full sm:flex"
             >
-              <Heart className="h-[18px] w-[18px]" strokeWidth={1.8} />
-            </Link>
-            <span aria-hidden className="hidden h-6 w-px bg-current opacity-40 sm:block" />
-            <Link href="/crm" className="group hidden items-center gap-3 rounded-full sm:flex">
               <span className={`grid h-9 w-9 place-items-center rounded-full transition-colors duration-500 ${light ? "bg-ink/[0.07] group-hover:bg-ink/[0.14]" : "bg-white/15 group-hover:bg-white/25"}`}>
                 <LayoutGrid className="h-4 w-4" strokeWidth={1.8} />
               </span>
@@ -209,7 +148,7 @@ export function SiteHeader() {
             className="absolute inset-x-0 top-full h-[calc(100dvh-72px)] overflow-y-auto bg-white text-ink lg:hidden"
           >
             <nav aria-label="Mobile" className="wrap flex flex-col gap-1 py-8">
-              {[...PROPERTY_LINKS.slice(0, 2), ...NAV].map((l, i) => (
+              {NAV.map((l, i) => (
                 <motion.div
                   key={l.href}
                   initial={{ opacity: 0, y: 18, filter: "blur(8px)" }}
@@ -225,7 +164,12 @@ export function SiteHeader() {
                   </Link>
                 </motion.div>
               ))}
-              <Link href="/crm" onClick={() => setMenuOpen(false)} className="btn btn-metal btn-lg mt-8 w-full">
+              <Link
+                href={crmHref()}
+                {...(crmIsExternal ? { target: "_blank", rel: "noreferrer" } : {})}
+                onClick={() => setMenuOpen(false)}
+                className="btn btn-metal btn-lg mt-8 w-full"
+              >
                 Open CRM
               </Link>
               <p className="note mt-6">Sample dataset · Toronto, ON. Estimates for planning, not an appraisal.</p>

@@ -17,9 +17,9 @@ import { INTRO_SESSION_KEY, introStore } from "@/lib/intro-store";
  * is not shown at all when the visitor prefers reduced motion. The duration is
  * set by the three constants below.
  */
-const LOCKUP_AT = 2750;
-const EXIT_AT = 4400;
-const EXIT_MS = 1150;
+const LOCKUP_AT = 1500;
+const EXIT_AT = 2450;
+const EXIT_MS = 950;
 
 const SIZE = 150;
 const EASE_IN_OUT = [0.65, 0, 0.35, 1] as const;
@@ -27,11 +27,11 @@ const EASE_OUT = [0.22, 1, 0.36, 1] as const;
 
 /** When each stroke of the mark starts and how long it takes, in seconds. */
 const DRAW = [
-  { delay: 0.3, duration: 1.05 },
-  { delay: 0.8, duration: 1.15 },
-  { delay: 1.45, duration: 1.05 },
-  { delay: 2.3, duration: 0.3 },
-  { delay: 2.42, duration: 0.3 },
+  { delay: 0.12, duration: 0.62 },
+  { delay: 0.4, duration: 0.66 },
+  { delay: 0.72, duration: 0.6 },
+  { delay: 1.16, duration: 0.2 },
+  { delay: 1.25, duration: 0.2 },
 ];
 
 type Stage = "draw" | "lockup" | "exit" | "gone";
@@ -135,7 +135,7 @@ export function Intro() {
           style={{ background: "radial-gradient(circle, rgba(184,147,106,0.17) 0%, rgba(184,147,106,0.05) 28%, rgba(19,19,18,0) 55%)" }}
           initial={{ scale: 0.35, opacity: 0 }}
           animate={{ scale: 1, opacity: 1 }}
-          transition={{ duration: 4.2, ease: EASE_OUT }}
+          transition={{ duration: 2.4, ease: EASE_OUT }}
         />
       </motion.div>
 
@@ -145,7 +145,7 @@ export function Intro() {
           style={{ width: SIZE, height: SIZE }}
           initial={false}
           animate={leaving ? { x: target.x, y: target.y, scale: target.scale } : { x: 0, y: 0, scale: 1 }}
-          transition={{ duration: 1.02, ease: EASE_IN_OUT }}
+          transition={{ duration: 0.88, ease: EASE_IN_OUT }}
         >
           <svg viewBox="0 0 64 64" width={SIZE} height={SIZE} fill="none" className="overflow-visible">
             <defs>

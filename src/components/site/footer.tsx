@@ -3,20 +3,19 @@ import { Mark } from "./logo";
 
 const COLUMNS = [
   {
-    title: "Product",
+    title: "By voice",
     links: [
-      { href: "/crm", label: "All properties" },
-      { href: "/crm?view=portfolio", label: "My portfolio" },
-      { href: "/crm/planner", label: "Budget planner" },
-      { href: "/crm/compare", label: "Compare" },
+      { href: "/voice", label: "Connect VoiceOS" },
+      { href: "/#voice", label: "What you can say" },
+      { href: "/#briefing", label: "The morning debrief" },
     ],
   },
   {
-    title: "TurnOver",
+    title: "Product",
     links: [
-      { href: "/#how", label: "How it works" },
+      { href: "/planner", label: "Budget planner" },
       { href: "/#markets", label: "Demand map" },
-      { href: "/#principles", label: "Principles" },
+      { href: "/credits", label: "Credits" },
     ],
   },
 ];
@@ -58,8 +57,9 @@ export function SiteFooter() {
         <div>
           <h2 className="eyebrow">About this prototype</h2>
           <p className="mt-6 text-mute">
-            TurnOver is a hackathon prototype running on a small sample dataset for Toronto. Figures are indicative
-            estimates for planning. They are not listings, a professional appraisal, or financial advice.
+            Built at Terminal X26 on a small sample dataset for Toronto. Figures are indicative estimates for
+            planning. They are not listings, a professional appraisal, or financial advice. TurnOver does not rank
+            or screen people.
           </p>
         </div>
       </div>

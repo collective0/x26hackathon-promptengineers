@@ -137,9 +137,10 @@ export function Planner({ properties, budget: linkedBudget, goal: linkedGoal, sa
 
   const load = (scenario: SavedScenario) => {
     go({ budget: clampBudget(scenario.budget), goal: isGoal(scenario.goal) ? scenario.goal : DEFAULT_GOAL });
+    // Bring the plan back into view; both paths honour the page's scroll padding for the fixed header.
     const panel = document.getElementById("plan");
     if (!panel) return;
-    if (lenis) lenis.scrollTo(panel, { offset: -104 });
+    if (lenis) lenis.scrollTo(panel);
     else panel.scrollIntoView({ block: "start" });
   };
 

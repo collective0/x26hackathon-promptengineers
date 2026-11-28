@@ -177,8 +177,9 @@ export function upgradeEconomics(property: Property, upgrade: UpgradeOption, a: 
 
 export const planKey = (propertyId: string, upgradeId: string) => `${propertyId}:${upgradeId}`;
 
-const goalScore = (item: UpgradeEconomics, goal: PlanGoal): number => {
+const goalScore = (item: PlanItem | UpgradeEconomics, goal: PlanGoal): number => {
   if (goal === "payback") return -mid(item.paybackYears);
+  if (goal === "uplift" && "upgrade" in item) return mid(item.upgrade.rentUplift);
   if (goal === "uplift") return mid(item.annualUplift);
   return mid(item.roiPct);
 };
@@ -225,20 +226,31 @@ export function planBudget(
   for (let mask = 1; mask < 1 << candidates.length; mask += 1) {
     let cost = 0;
     let uplift = 0;
-    let payback = 0;
-    let count = 0;
+    let upliftPerMonth = 0;
+    let slowestPayback = 0;
     for (let i = 0; i < candidates.length; i += 1) {
       if (mask & (1 << i)) {
         cost += candidates[i].cost.high;
         uplift += mid(candidates[i].annualUplift);
-        payback += mid(candidates[i].paybackYears);
-        count += 1;
+        upliftPerMonth += mid(candidates[i].upgrade.rentUplift);
+        slowestPayback = Math.max(slowestPayback, mid(candidates[i].paybackYears));
       }
     }
-    if (cost > budget) continue;
+    if (cost > budget || cost <= 0) continue;
+
+    // Each goal optimises something genuinely different:
+    //   roi      the most cash flow a year for each dollar the plan costs
+    //   payback  no slow earners: the plan whose slowest item pays back soonest
+    //   uplift   the largest rent increase a month, whatever it costs
     const score =
-      goal === "payback" ? count * 1000 - payback / count : goal === "roi" ? uplift : uplift;
-    if (score > bestScore || (score === bestScore && cost < bestCost)) {
+      goal === "roi" ? uplift / cost : goal === "payback" ? -slowestPayback : upliftPerMonth;
+
+    // On a tie, "payback" and "roi" prefer the plan that puts more of the
+    // budget to work; "uplift" prefers the cheaper way to the same uplift.
+    const better =
+      score > bestScore ||
+      (score === bestScore && (goal === "uplift" ? cost < bestCost : cost > bestCost));
+    if (better) {
       bestScore = score;
       bestMask = mask;
       bestCost = cost;

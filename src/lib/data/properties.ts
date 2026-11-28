@@ -111,7 +111,7 @@ export const PROPERTIES: Property[] = [
     demand: {
       vacancyPct: 1.8,
       walkToTransitMin: 6,
-      notes: "Steady demand from students and university staff; two subway lines within a ten-minute walk.",
+      notes: "Two subway lines within a ten-minute walk, and the St. George campus is a short ride away. Units here lease quickly year round.",
     },
     upgrades: [
       up("laundry", "In-suite laundry, both units", "laundry", "Stacked washer and dryer in each unit, replacing the shared basement machines.", r(1900, 2600), r(1400, 2200), r(150, 350), 1, false, r(90, 140), "high"),
@@ -155,7 +155,7 @@ export const PROPERTIES: Property[] = [
     demand: {
       vacancyPct: 2.1,
       walkToTransitMin: 3,
-      notes: "Streetcar at the corner; popular with young families and downtown commuters.",
+      notes: "Streetcar at the corner and a direct run downtown. Schools, parks and a shopping street are all within walking distance.",
     },
     upgrades: [
       up("flooring", "New flooring, main unit", "flooring", "Replace worn laminate with vinyl plank through the main floor and stairs.", r(3800, 5000), r(2200, 3200), r(0, 0), 1.5, true, r(80, 130), "medium"),
@@ -281,7 +281,7 @@ export const PROPERTIES: Property[] = [
     demand: {
       vacancyPct: 2.9,
       walkToTransitMin: 7,
-      notes: "Dense condo supply keeps rents competitive; strong demand from downtown office workers.",
+      notes: "Walking distance to the downtown core, with a dense supply of comparable condo units that keeps asking rents competitive.",
     },
     upgrades: [
       up("flooring", "Engineered flooring and paint", "flooring", "Replace builder-grade laminate and repaint before listing.", r(2900, 3900), r(1900, 2700), r(0, 0), 1, true, r(60, 100), "medium"),
@@ -320,7 +320,7 @@ export const PROPERTIES: Property[] = [
     demand: {
       vacancyPct: 2.2,
       walkToTransitMin: 5,
-      notes: "Subway and crosstown interchange; consistent demand from professionals and families.",
+      notes: "A subway and crosstown interchange at the corner, with shops and schools on the same block. Vacancy here stays low.",
     },
     upgrades: [
       up("bathroom", "Ensuite bathroom update", "bathroom", "New vanity, fixtures, tile and lighting in the primary ensuite.", r(3400, 4800), r(3600, 5200), r(0, 0), 2, true, r(90, 150), "medium"),

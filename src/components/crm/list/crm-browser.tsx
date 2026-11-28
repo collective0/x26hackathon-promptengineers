@@ -1,11 +1,10 @@
 "use client";
 
-import { useEffect, useMemo, useOptimistic, useRef, useState, useTransition } from "react";
+import { useEffect, useMemo, useOptimistic, useRef, useState, useTransition, type ReactNode } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { LayoutGrid, RotateCcw } from "lucide-react";
-import type { Property, SourceRef } from "@/contracts/property";
+import type { Property } from "@/contracts/property";
 import { Reveal, Words } from "@/components/ui/reveal";
-import { SourceNote } from "@/components/ui/source-note";
 import { useCompare, useSaved } from "@/lib/store";
 import { useMounted } from "@/lib/use-mounted";
 import { CompareTray } from "./compare-tray";
@@ -30,8 +29,12 @@ type Props = {
   /** Every property in the dataset; views and filters are applied here in the browser. */
   properties: Property[];
   neighbourhoods: string[];
-  /** Where the figures on the cards come from. */
-  source: SourceRef;
+  /**
+   * The "sample data" line shown under the results. It is rendered on the server
+   * and passed in, because its date is formatted with Intl and must not be
+   * formatted a second time by a browser that may word it differently.
+   */
+  sourceNote: ReactNode;
 };
 
 /**
@@ -42,7 +45,7 @@ type Props = {
  * are shown optimistically and then written with `router.replace`, which
  * keeps the controls instant however long the navigation takes.
  */
-export function CrmBrowser({ properties, neighbourhoods, source }: Props) {
+export function CrmBrowser({ properties, neighbourhoods, sourceNote }: Props) {
   const router = useRouter();
   const searchParams = useSearchParams();
   const mounted = useMounted();
@@ -202,13 +205,7 @@ export function CrmBrowser({ properties, neighbourhoods, source }: Props) {
             />
           </div>
 
-          {results.length > 0 && !savedLoading ? (
-            <SourceNote
-              source={source}
-              disclaimer
-              className="mt-12 flex-nowrap! items-start! [&>svg]:mt-[3px]"
-            />
-          ) : null}
+          {results.length > 0 && !savedLoading ? sourceNote : null}
         </div>
       </section>
 

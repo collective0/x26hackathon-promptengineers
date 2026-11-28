@@ -153,7 +153,8 @@ export function PlanSummary({ plan, source, contingencyPct, vacancyPct, savedAs,
       <p className="mt-9 border-t border-white/15 pt-6 text-[0.875rem] leading-relaxed text-white/65">
         Each option is costed with materials, labour, permits, a {contingencyPct}% contingency and the rent lost during
         the work; the plan is the combination with the strongest estimated result that still fits your budget at the
-        high end of the cost range. Rent gained allows for {vacancyPct}% vacancy.
+        high end of the cost range. Rent gained allows for {vacancyPct}% vacancy, and assumes the unit is re-let at market
+        rent after the work, between tenancies.
       </p>
       <SourceNote source={source} disclaimer className="mt-4" />
     </section>

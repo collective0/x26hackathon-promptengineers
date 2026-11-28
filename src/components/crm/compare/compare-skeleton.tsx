@@ -15,7 +15,7 @@ export function CompareTableSkeleton() {
         ))}
       </div>
       <div className="card mt-10 overflow-hidden">
-        <div className="grid grid-cols-[7rem_minmax(0,1fr)] sm:grid-cols-[11.5rem_repeat(3,minmax(0,1fr))]">
+        <div className="grid grid-cols-[7.5rem_minmax(0,1fr)] sm:grid-cols-[11.5rem_repeat(3,minmax(0,1fr))]">
           <div className="border-r border-line" />
           {[0, 1, 2].map((i) => (
             <div key={i} className={`p-4 sm:p-6 ${i > 0 ? "hidden sm:block" : ""}`}>
@@ -29,7 +29,7 @@ export function CompareTableSkeleton() {
         {[0, 1, 2, 3, 4, 5].map((row) => (
           <div
             key={row}
-            className="grid grid-cols-[7rem_minmax(0,1fr)] border-t border-line sm:grid-cols-[11.5rem_repeat(3,minmax(0,1fr))]"
+            className="grid grid-cols-[7.5rem_minmax(0,1fr)] border-t border-line sm:grid-cols-[11.5rem_repeat(3,minmax(0,1fr))]"
           >
             <div className="border-r border-line px-3 py-5 sm:px-6">
               <div className="skeleton h-3 w-full max-w-[6rem]" />

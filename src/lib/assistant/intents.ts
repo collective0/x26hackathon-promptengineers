@@ -35,6 +35,10 @@ export type AssistantReply = {
   effect?: { kind: "track"; propertyId: string };
 };
 
+/** Appended to the first reply in a session that contains a figure. */
+export const ESTIMATE_QUALIFIER =
+  "These are planning estimates from sample data, not an appraisal or financial advice.";
+
 export const SUGGESTIONS = [
   "I have $10,000. Which of my properties should I improve?",
   "Compare these three properties.",
@@ -78,9 +82,18 @@ export function parseAmount(text: string): number | undefined {
 const list = (names: string[]) =>
   names.length <= 1 ? (names[0] ?? "") : `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`;
 
+const PEOPLE =
+  /\b(tenant|applicant|renter|occupant|screen|screening|background check|credit (score|check)|rank .*(tenant|applicant)|score .*(person|tenant|applicant)|evict|bad tenant|blacklist)\b/;
+
 export function interpret(input: string, ctx: AssistantContext): AssistantReply {
   const text = input.toLowerCase().trim();
   if (!text) return { text: "Ask me about a budget, a comparison, or what an estimate is missing." };
+
+  if (PEOPLE.test(text)) {
+    return {
+      text: "I cannot screen, rate or look up people. I can compare properties, costs and estimated returns.",
+    };
+  }
 
   const named = mentioned(text);
   const here = currentProperty(ctx);

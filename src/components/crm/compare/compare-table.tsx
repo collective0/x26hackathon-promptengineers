@@ -137,7 +137,7 @@ const ROWS: Row[] = [
   },
   {
     id: "cap",
-    label: "Cap rate",
+    label: "Est. cap rate",
     hint: "Yearly net operating income over price",
     better: "higher",
     cell: ({ cap }) =>
@@ -145,7 +145,7 @@ const ROWS: Row[] = [
   },
   {
     id: "cash-on-cash",
-    label: "Cash-on-cash",
+    label: "Est. cash-on-cash",
     hint: "Yearly cash flow over cash invested",
     better: "higher",
     cell: ({ cashOnCash }) => (cashOnCash ? { main: pctSpan(cashOnCash), value: mid(cashOnCash) } : { main: "–" }),
@@ -202,7 +202,7 @@ const ROWS: Row[] = [
   {
     id: "upgrade",
     label: "Best upgrade",
-    hint: "By midpoint return on cost",
+    hint: "By midpoint of its estimated return on cost",
     better: "higher",
     cell: ({ property: p, best }) =>
       best
@@ -255,7 +255,7 @@ export function CompareTable({ properties, onRemove }: Props) {
       className="card overflow-x-auto overscroll-x-contain focus-visible:rounded-card!"
     >
       <table
-        className="w-full table-fixed border-separate border-spacing-0 text-left [--col:13.5rem] [--label:7rem] sm:[--col:16rem] sm:[--label:11.5rem] lg:[--label:14rem]"
+        className="w-full table-fixed border-separate border-spacing-0 text-left [--col:13.5rem] [--label:7.5rem] sm:[--col:16rem] sm:[--label:11.5rem] lg:[--label:14rem]"
         style={{ minWidth: `calc(var(--label) + ${properties.length} * var(--col))` }}
       >
         <caption className="sr-only">
@@ -317,7 +317,9 @@ export function CompareTable({ properties, onRemove }: Props) {
             return (
               <tr key={row.id}>
                 <th scope="row" className={`${labelCell(last)} align-top`}>
-                  <span className="block text-[0.86rem] leading-snug text-ink-2 sm:text-[0.92rem]">{row.label}</span>
+                  <span className="block text-[0.8rem] leading-snug text-ink-2 [overflow-wrap:anywhere] sm:text-[0.92rem]">
+                    {row.label}
+                  </span>
                   {row.hint ? <span className="note mt-1 hidden sm:block">{row.hint}</span> : null}
                 </th>
                 {cells.map((cell, i) => (

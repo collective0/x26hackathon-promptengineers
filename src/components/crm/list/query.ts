@@ -57,7 +57,6 @@ const isView = (v: string | null): v is CrmView => VIEW_OPTIONS.some((o) => o.va
 const isStrategy = (v: string | null): v is Strategy => v === "buy-to-rent" || v === "lease-sublet";
 const isSort = (v: string | null): v is CrmSort => v === "cashflow" || v === "price" || v === "rent";
 
-export const toStrategy = (v: string): Strategy | "" => (isStrategy(v) ? v : "");
 export const toSort = (v: string): CrmSort | "" => (isSort(v) ? v : "");
 
 const slugify = (s: string) =>

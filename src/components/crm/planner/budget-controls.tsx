@@ -77,7 +77,7 @@ export function BudgetControls({
   const tooHigh = typed > BUDGET_MAX;
   // The field hugs its content: tabular digits are one `ch` wide, separators a little under half.
   const digitCount = digitsOf(text).length;
-  const fieldWidth = `${Math.max(digitCount + (text.length - digitCount) * 0.45, 3) + 0.3}ch`;
+  const fieldWidth = `${Math.max(digitCount + (text.length - digitCount) * 0.45, 3) + 0.45}ch`;
 
   // Re-formatting moves the caret to the end; put it back where the visitor was typing.
   useLayoutEffect(() => {

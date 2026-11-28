@@ -2,7 +2,7 @@
   {
     "file": "properties/annex-duplex.jpg",
     "title": "294 Carlton Street (24604448298).jpg",
-    "author": "Jeff Hitchcock from Seattle, WA, USA",
+    "author": "Jeff Hitchcock",
     "licence": "CC BY 2.0",
     "licenceUrl": "https://creativecommons.org/licenses/by/2.0",
     "pageUrl": "https://commons.wikimedia.org/wiki/File:294_Carlton_Street_(24604448298).jpg"
@@ -18,7 +18,7 @@
   {
     "file": "properties/junction-triplex.jpg",
     "title": "A typically English looking cottage (27287270983).jpg",
-    "author": "shankar s. from Dubai, united arab emirates",
+    "author": "shankar s.",
     "licence": "CC BY 2.0",
     "licenceUrl": "https://creativecommons.org/licenses/by/2.0",
     "pageUrl": "https://commons.wikimedia.org/wiki/File:A_typically_English_looking_cottage_(27287270983).jpg"
@@ -26,7 +26,7 @@
   {
     "file": "properties/danforth-detached.jpg",
     "title": "16 Victor Avenue (23710377228).jpg",
-    "author": "Jeff Hitchcock from Seattle, WA, USA",
+    "author": "Jeff Hitchcock",
     "licence": "CC BY 2.0",
     "licenceUrl": "https://creativecommons.org/licenses/by/2.0",
     "pageUrl": "https://commons.wikimedia.org/wiki/File:16_Victor_Avenue_(23710377228).jpg"
@@ -81,16 +81,16 @@
   },
   {
     "file": "hero-home.jpg",
-    "title": "Homes along Shaw Street in Toronto, August 26 2026 (02).jpg",
+    "title": "Homes on Palmerston Boulevard in Toronto, October 12 2026.jpg",
     "author": "Dillan Payne",
     "licence": "CC BY-SA 4.0",
     "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
-    "pageUrl": "https://commons.wikimedia.org/wiki/File:Homes_along_Shaw_Street_in_Toronto,_August_26_2026_(02).jpg"
+    "pageUrl": "https://commons.wikimedia.org/wiki/File:Homes_on_Palmerston_Boulevard_in_Toronto,_October_12_2026.jpg"
   },
   {
     "file": "hero-crm.jpg",
     "title": "Toronto skyline, 2024 (52592814618).jpg",
-    "author": "Sandip Bhattacharya from Toronto, Canada",
+    "author": "Sandip Bhattacharya",
     "licence": "CC BY 2.0",
     "licenceUrl": "https://creativecommons.org/licenses/by/2.0",
     "pageUrl": "https://commons.wikimedia.org/wiki/File:Toronto_skyline,_2024_(52592814618).jpg"
@@ -98,7 +98,7 @@
   {
     "file": "hero-planner.jpg",
     "title": "Blue white kitchen interior (Unsplash).jpg",
-    "author": "NeONBRAND neonbrand",
+    "author": "NeONBRAND",
     "licence": "CC0",
     "licenceUrl": "https://creativecommons.org/publicdomain/zero/1.0/deed.en",
     "pageUrl": "https://commons.wikimedia.org/wiki/File:Blue_white_kitchen_interior_(Unsplash).jpg"
@@ -106,7 +106,7 @@
   {
     "file": "hero-closing.jpg",
     "title": "Toronto at Dusk -a.jpg",
-    "author": "Benson Kua from Toronto, Canada",
+    "author": "Benson Kua",
     "licence": "CC BY-SA 2.0",
     "licenceUrl": "https://creativecommons.org/licenses/by-sa/2.0",
     "pageUrl": "https://commons.wikimedia.org/wiki/File:Toronto_at_Dusk_-a.jpg"
@@ -114,18 +114,18 @@
   {
     "file": "home-listing.jpg",
     "title": "Living room (Unsplash).jpg",
-    "author": "Jarosław Ceborski jarson",
+    "author": "Jarosław Ceborski",
     "licence": "CC0",
     "licenceUrl": "https://creativecommons.org/publicdomain/zero/1.0/deed.en",
     "pageUrl": "https://commons.wikimedia.org/wiki/File:Living_room_(Unsplash).jpg"
   },
   {
     "file": "home-hotspots.jpg",
-    "title": "Black California shutters fitted to family room windows in Toronto.jpg",
-    "author": "Gtashutters.com",
+    "title": "Brier Living Room.jpg",
+    "author": "ChrisCaparro",
     "licence": "CC BY-SA 4.0",
     "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
-    "pageUrl": "https://commons.wikimedia.org/wiki/File:Black_California_shutters_fitted_to_family_room_windows_in_Toronto.jpg"
+    "pageUrl": "https://commons.wikimedia.org/wiki/File:Brier_Living_Room.jpg"
   },
   {
     "file": "interiors/living-bright.jpg",
@@ -138,7 +138,7 @@
   {
     "file": "interiors/kitchen-modest.jpg",
     "title": "Kitchen (Unsplash).jpg",
-    "author": "Naomi Hébert naomish",
+    "author": "Naomi Hébert",
     "licence": "CC0",
     "licenceUrl": "https://creativecommons.org/publicdomain/zero/1.0/deed.en",
     "pageUrl": "https://commons.wikimedia.org/wiki/File:Kitchen_(Unsplash).jpg"
@@ -153,11 +153,11 @@
   },
   {
     "file": "interiors/bathroom.jpg",
-    "title": "Red modern bathroom interior. (51528276166).jpg",
-    "author": "Nenad Stojkovic",
-    "licence": "CC BY 2.0",
-    "licenceUrl": "https://creativecommons.org/licenses/by/2.0",
-    "pageUrl": "https://commons.wikimedia.org/wiki/File:Red_modern_bathroom_interior._(51528276166).jpg"
+    "title": "DSCN2123 Playfair Apartments at former Donaldson's College.jpg",
+    "author": "AlasdairW",
+    "licence": "CC BY-SA 4.0",
+    "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+    "pageUrl": "https://commons.wikimedia.org/wiki/File:DSCN2123_Playfair_Apartments_at_former_Donaldson's_College.jpg"
   },
   {
     "file": "interiors/room-empty.jpg",

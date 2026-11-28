@@ -82,7 +82,6 @@ body {
 :focus-visible {
   outline: 0;
   box-shadow: var(--ring);
-  border-radius: 8px;
 }
 
 /* Lenis smooth scrolling */

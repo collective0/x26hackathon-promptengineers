@@ -6,7 +6,7 @@ import { AnimatePresence, motion } from "motion/react";
 import { ArrowUpRight, Mic, SendHorizontal, Square, X } from "lucide-react";
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { onAsk } from "@/lib/assistant/bus";
-import { SUGGESTIONS, interpret } from "@/lib/assistant/intents";
+import { ESTIMATE_QUALIFIER, SUGGESTIONS, interpret } from "@/lib/assistant/intents";
 import { browserVoiceAvailable, startBrowserVoice, type VoiceSession } from "@/lib/assistant/voice";
 import { useIntroPhase } from "@/lib/intro-store";
 import { storeActions } from "@/lib/store";
@@ -47,6 +47,7 @@ export function Assistant() {
   const [teaser, setTeaser] = useState(false);
   const mounted = useMounted();
   const nextId = useRef(1);
+  const qualifierShown = useRef(false);
   const session = useRef<VoiceSession | undefined>(undefined);
   const inputRef = useRef<HTMLInputElement>(null);
   const logRef = useRef<HTMLDivElement>(null);
@@ -61,10 +62,17 @@ export function Assistant() {
         compareIds: storeActions.getCompare(),
       });
       if (reply.effect?.kind === "track") storeActions.addTracking(reply.effect.propertyId);
+      // A spoken answer never shows the footer, so the first reply carrying a
+      // figure says the qualifier out loud.
+      let answer = reply.text;
+      if (!qualifierShown.current && /\$\d/.test(answer)) {
+        qualifierShown.current = true;
+        answer = `${answer} ${ESTIMATE_QUALIFIER}`;
+      }
       setMessages((prev) => [
         ...prev,
         { id: nextId.current++, role: "user", text },
-        { id: nextId.current++, role: "assistant", text: reply.text, href: reply.href, hrefLabel: reply.hrefLabel },
+        { id: nextId.current++, role: "assistant", text: answer, href: reply.href, hrefLabel: reply.hrefLabel },
       ]);
       setInput("");
       setNotice(null);

@@ -80,8 +80,8 @@ export function OptionList({ plan, contingencyPct }: Props) {
         })}
       </ol>
       <p className="note mt-5">
-        Ranges run from the low end to the high end of each estimate. Open a row for its cost breakdown, or follow the
-        title to the property.
+        Sample data. Ranges run from the low end to the high end of each estimate. Open a row for its cost breakdown,
+        or follow the title to the property.
       </p>
     </div>
   );

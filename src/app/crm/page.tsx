@@ -4,6 +4,7 @@ import { CrmBrowser } from "@/components/crm/list/crm-browser";
 import { CrmSkeleton, ListSkeleton } from "@/components/crm/list/list-skeleton";
 import { PortfolioSummary } from "@/components/crm/list/portfolio-summary";
 import { PageHero } from "@/components/ui/page-hero";
+import { SourceNote } from "@/components/ui/source-note";
 import { NEIGHBOURHOODS, SAMPLE_SOURCE, getProperties } from "@/lib/data";
 
 export const metadata: Metadata = {
@@ -48,7 +49,17 @@ async function CrmContent({ searchParams }: { searchParams: SearchParams }) {
         <PortfolioSummary properties={properties} source={SAMPLE_SOURCE} />
         {/* useSearchParams needs its own boundary so the summary above never waits on it. */}
         <Suspense fallback={<ListSkeleton />}>
-          <CrmBrowser properties={properties} neighbourhoods={NEIGHBOURHOODS} source={SAMPLE_SOURCE} />
+          <CrmBrowser
+            properties={properties}
+            neighbourhoods={NEIGHBOURHOODS}
+            sourceNote={
+              <SourceNote
+                source={SAMPLE_SOURCE}
+                disclaimer
+                className="mt-12 flex-nowrap! items-start! [&>svg]:mt-[3px]"
+              />
+            }
+          />
         </Suspense>
       </div>
     </ViewTransition>

@@ -20,19 +20,19 @@ export const GOALS: { id: PlanGoal; label: string; phrase: string; hint: string 
     id: "roi",
     label: "Best return",
     phrase: "the strongest estimated return",
-    hint: "The combination that adds the most estimated cash flow a year. The other options are ordered by return on cost.",
+    hint: "The most estimated cash flow a year for each dollar the plan costs. The other options are ordered by return on cost.",
   },
   {
     id: "payback",
     label: "Fastest payback",
     phrase: "the fastest estimated payback",
-    hint: "As many upgrades as the budget covers, favouring the ones that earn their cost back soonest.",
+    hint: "The plan whose slowest item earns its cost back soonest, so nothing in it is a long wait.",
   },
   {
     id: "uplift",
     label: "Largest rent uplift",
     phrase: "the largest estimated rent uplift",
-    hint: "The combination that adds the most estimated rent a year. The other options are ordered by the size of the uplift.",
+    hint: "The largest estimated rent increase a month, whatever it costs. The other options are ordered by the size of the uplift.",
   },
 ];
 

@@ -89,6 +89,10 @@ export function UpgradeCards({ property: p }: { property: Property }) {
           );
         })}
       </ul>
+      <p className="note mt-5">
+        Every uplift assumes the unit is re-let at market rent after the work, between tenancies. Rent increases for a
+        sitting tenant may be limited by provincial rules.
+      </p>
     </div>
   );
 }

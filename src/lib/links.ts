@@ -3,10 +3,10 @@
  * this at its deployed address and every "Open the CRM" control on the site
  * follows. Keep the trailing slash off.
  *
- * While it is unset, the controls stay on this site and lead to the planner,
- * so nothing on the page is a dead end during a demo.
+ * It defaults to the team's deployed CRM. Set NEXT_PUBLIC_CRM_URL to point
+ * elsewhere.
  */
-export const PARTNER_CRM_URL = process.env.NEXT_PUBLIC_CRM_URL ?? "";
+export const PARTNER_CRM_URL = process.env.NEXT_PUBLIC_CRM_URL || "https://x26hackathon-promptengineers.vercel.app";
 
 export const crmHref = (fallback = "/planner") => PARTNER_CRM_URL || fallback;
 

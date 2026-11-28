@@ -1,7 +1,8 @@
-import type { Property } from "@/contracts/property";
-import { PROPERTIES } from "@/lib/data/properties";
-import { DEFAULT_ASSUMPTIONS, planBudget } from "@/lib/finance";
-import { cad, cadRange, yearsRange } from "@/lib/format";
+import type { PlanGoal, Property } from "@/contracts/property";
+import { DEMAND_ANCHORS, PROPERTIES } from "@/lib/data/properties";
+import { DEFAULT_ASSUMPTIONS, cashFlowRange, planBudget } from "@/lib/finance";
+import { buildBriefing } from "@/lib/briefing";
+import { cad, cadRange, cadSignedRange, haversineKm, km, yearsRange } from "@/lib/format";
 import { crmHref } from "@/lib/links";
 
 /**
@@ -98,6 +99,17 @@ export function interpret(input: string, ctx: AssistantContext): AssistantReply 
 
   const named = mentioned(text);
   const here = currentProperty(ctx);
+  const amount = parseAmount(text);
+
+  // The debrief: what is outstanding across the portfolio.
+  if (!amount && /(attention|overdue|outstanding|debrief|brief me|waiting|today|this month|needs doing|to do)/.test(text)) {
+    const briefing = buildBriefing();
+    return {
+      text: briefing.spoken.join(" "),
+      href: "/#briefing",
+      hrefLabel: "See the debrief",
+    };
+  }
 
   // Save the scenario on screen.
   if (/\bsave\b/.test(text) && /(scenario|plan|renovation|this)/.test(text)) {
@@ -112,10 +124,14 @@ export function interpret(input: string, ctx: AssistantContext): AssistantReply 
   }
 
   // Budget question.
-  const amount = parseAmount(text);
-  if (amount && /(improve|invest|budget|upgrade|renovat|spend|put|have|best use)/.test(text)) {
-    const plan = planBudget(PROPERTIES, amount, "roi", DEFAULT_ASSUMPTIONS);
-    const href = `/planner?budget=${amount}&goal=roi`;
+  if (amount) {
+    const goal: PlanGoal = /(fastest|payback|soonest|quickest)/.test(text)
+      ? "payback"
+      : /(biggest|largest|most rent|rent increase|highest rent)/.test(text)
+        ? "uplift"
+        : "roi";
+    const plan = planBudget(PROPERTIES, amount, goal, DEFAULT_ASSUMPTIONS);
+    const href = `/planner?budget=${amount}&goal=${goal}`;
     if (!plan.selected.length) {
       return {
         text: `Nothing in your portfolio fits ${cad(amount)} at the high end of its cost range. I have opened the planner so you can see how close each option is.`,
@@ -124,21 +140,23 @@ export function interpret(input: string, ctx: AssistantContext): AssistantReply 
       };
     }
     const picks = plan.selected.map((i) => `${i.upgrade.title.toLowerCase()} at ${i.property.nickname}`);
+    const aim =
+      goal === "payback" ? "the fastest estimated payback" : goal === "uplift" ? "the largest estimated rent uplift" : "the strongest estimated return";
     return {
-      text: `With ${cad(amount)}, the strongest estimated return is ${list(picks)}: about ${cadRange(plan.totals.cost, 100)} all-in, ${cadRange(plan.totals.annualUplift, 10)} more cash flow a year, payback in ${yearsRange(plan.totals.paybackYears)}. I have opened the full plan.`,
+      text: `With ${cad(amount)}, ${aim} is ${list(picks)}: about ${cadRange(plan.totals.cost, 100)} all-in, ${cadRange(plan.totals.annualUplift, 10)} more cash flow a year, payback in ${yearsRange(plan.totals.paybackYears)}. I have opened the full plan.`,
       href,
       hrefLabel: "Open the planner",
     };
   }
 
   // Compare.
-  if (/compar|side by side|versus|\bvs\b/.test(text) && !/comparable/.test(text)) {
+  if (/compar|side by side|versus|\bvs\b|stack up|against/.test(text) && !/comparable/.test(text)) {
     const chosen = named.length >= 2 ? named : ctx.compareIds.length >= 2 ? PROPERTIES.filter((p) => ctx.compareIds.includes(p.id)) : PROPERTIES.filter((p) => p.status === "owned");
     const picked = chosen.slice(0, 3);
     return {
-      text: `Comparing ${list(picked.map((p) => p.nickname))} side by side.`,
+      text: `${list(picked.map((p) => p.nickname))}: open the planner to see them costed against each other.`,
       href: "/planner",
-      hrefLabel: "Open the comparison",
+      hrefLabel: "Open the planner",
     };
   }
 
@@ -170,10 +188,31 @@ export function interpret(input: string, ctx: AssistantContext): AssistantReply 
     }
   }
 
-  // Open a named property.
+  // A named property: answer with its numbers rather than navigating away.
   if (named.length === 1) {
     const p = named[0];
-    return { text: `Opening ${p.nickname}.`, href: crmHref("/planner"), hrefLabel: "Open the property" };
+
+    if (/(far|distance|close|near|walk|transit|subway|campus|station)/.test(text)) {
+      const nearest = DEMAND_ANCHORS.map((a) => ({ a, d: haversineKm(p, a) })).sort((x, y) => x.d - y.d)[0];
+      const minutes = Math.max(1, Math.round((nearest.d / 5) * 60));
+      return {
+        text: `${p.nickname} is about ${km(nearest.d)} from ${nearest.a.name}, roughly ${minutes} minutes on foot. Walking time is an estimate from the straight-line distance.`,
+        href: "/#markets",
+        hrefLabel: "See it on the map",
+      };
+    }
+
+    const flow = cashFlowRange(p, DEFAULT_ASSUMPTIONS);
+    const best = [...p.upgrades]
+      .map((u) => ({ u, mid: (u.rentUplift.low + u.rentUplift.high) / 2 }))
+      .sort((x, y) => y.mid - x.mid)[0];
+    return {
+      text: `${p.nickname} is estimated to rent for ${cadRange(p.rent.range, 50)} a month, leaving ${cadSignedRange(flow, 10)} after vacancy, running costs and financing.${
+        best ? ` The upgrade with the largest estimated uplift is ${best.u.title.toLowerCase()}.` : ""
+      }`,
+      href: best ? "/planner?budget=10000" : crmHref("/planner"),
+      hrefLabel: best ? "Open the planner" : "Open the CRM",
+    };
   }
 
   if (/(sublet|sublease|head.?lease)/.test(text)) {

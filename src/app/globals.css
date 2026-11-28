@@ -512,6 +512,12 @@ html[data-intro="skip"] [data-intro-overlay] {
 }
 
 @media (prefers-reduced-motion: reduce) {
+  /* Motion writes animated filters inline and, with reducedMotion "user", it
+     never animates them away. Without this, a reveal that starts blurred
+     stays blurred. */
+  [style*="blur"] {
+    filter: none !important;
+  }
   ::view-transition-old(*),
   ::view-transition-new(*),
   ::view-transition-group(*) {

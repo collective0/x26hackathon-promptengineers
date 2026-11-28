@@ -101,6 +101,7 @@ export function FilterBar({
       <div className="mt-6 grid gap-x-4 gap-y-5 border-t border-line pt-6 sm:grid-cols-2 lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)_minmax(0,1fr)]">
         <form
           role="search"
+          aria-label="Search properties"
           className="sm:col-span-2 lg:col-span-1"
           onSubmit={(event) => {
             event.preventDefault();

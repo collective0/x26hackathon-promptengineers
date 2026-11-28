@@ -68,7 +68,7 @@ export function SavedScenarios({ scenarios, activeId, onLoad, onRemove }: Props)
                   transition={{ duration: 0.55, ease: EASE_OUT }}
                   className="card flex flex-col p-6"
                 >
-                  <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
+                  <div className="flex min-h-7 flex-wrap items-center justify-between gap-x-4 gap-y-2">
                     <h3 className="h-card text-ink">{s.name}</h3>
                     {active ? <span className="tag tag-ink">On screen</span> : null}
                   </div>

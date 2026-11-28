@@ -39,10 +39,14 @@ function SummarySkeleton() {
   );
 }
 
-/** Placeholder for the heading, filter panel and results while the list loads. */
+/**
+ * Placeholder for the heading, filter panel and results while the list loads.
+ * It carries the same `#properties` anchor as the real list, so a link such as
+ * /crm?view=portfolio#properties lands in the right place before the data arrives.
+ */
 export function ListSkeleton() {
   return (
-    <div aria-hidden className="section">
+    <div aria-hidden id="properties" className="section pt-[clamp(56px,6.5vw,96px)]">
       <div className="wrap">
         <div className="skeleton h-3 w-28" />
         <div className="skeleton mt-5 h-10 w-[min(26rem,85%)]" />

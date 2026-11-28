@@ -9,7 +9,7 @@ import { NEIGHBOURHOODS, SAMPLE_SOURCE, getProperties } from "@/lib/data";
 export const metadata: Metadata = {
   title: "CRM",
   description:
-    "Every property you own, are analysing or are watching, with an estimated rent range and monthly cash flow for each. Sample data for Toronto.",
+    "Every property you own, are analyzing or are watching, with an estimated rent range and monthly cash flow for each. Sample data for Toronto.",
 };
 
 type SearchParams = Promise<Record<string, string | string[] | undefined>>;
@@ -48,7 +48,7 @@ async function CrmContent({ searchParams }: { searchParams: SearchParams }) {
         <PortfolioSummary properties={properties} source={SAMPLE_SOURCE} />
         {/* useSearchParams needs its own boundary so the summary above never waits on it. */}
         <Suspense fallback={<ListSkeleton />}>
-          <CrmBrowser properties={properties} neighbourhoods={NEIGHBOURHOODS} />
+          <CrmBrowser properties={properties} neighbourhoods={NEIGHBOURHOODS} source={SAMPLE_SOURCE} />
         </Suspense>
       </div>
     </ViewTransition>

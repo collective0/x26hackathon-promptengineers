@@ -75,6 +75,9 @@ export function BudgetControls({
   const typed = Number(digitsOf(text));
   const tooLow = text !== "" && typed < BUDGET_MIN;
   const tooHigh = typed > BUDGET_MAX;
+  // The field hugs its content: tabular digits are one `ch` wide, separators a little under half.
+  const digitCount = digitsOf(text).length;
+  const fieldWidth = `${Math.max(digitCount + (text.length - digitCount) * 0.45, 3) + 0.3}ch`;
 
   // Re-formatting moves the caret to the end; put it back where the visitor was typing.
   useLayoutEffect(() => {
@@ -150,7 +153,7 @@ export function BudgetControls({
             onBlur={settle}
             aria-describedby={hintId}
             aria-invalid={tooLow || tooHigh || undefined}
-            style={{ width: `${Math.max(text.length, 5) + 0.4}ch` }}
+            style={{ width: fieldWidth }}
             className="figure min-w-0 max-w-full bg-transparent font-medium text-ink outline-none focus-visible:shadow-none!"
           />
         </span>{" "}

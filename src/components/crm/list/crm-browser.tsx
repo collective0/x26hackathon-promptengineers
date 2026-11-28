@@ -3,8 +3,9 @@
 import { useEffect, useMemo, useOptimistic, useRef, useState, useTransition } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { LayoutGrid, RotateCcw } from "lucide-react";
-import type { Property } from "@/contracts/property";
+import type { Property, SourceRef } from "@/contracts/property";
 import { Reveal, Words } from "@/components/ui/reveal";
+import { SourceNote } from "@/components/ui/source-note";
 import { useCompare, useSaved } from "@/lib/store";
 import { useMounted } from "@/lib/use-mounted";
 import { CompareTray } from "./compare-tray";
@@ -29,6 +30,8 @@ type Props = {
   /** Every property in the dataset; views and filters are applied here in the browser. */
   properties: Property[];
   neighbourhoods: string[];
+  /** Where the figures on the cards come from. */
+  source: SourceRef;
 };
 
 /**
@@ -39,7 +42,7 @@ type Props = {
  * are shown optimistically and then written with `router.replace`, which
  * keeps the controls instant however long the navigation takes.
  */
-export function CrmBrowser({ properties, neighbourhoods }: Props) {
+export function CrmBrowser({ properties, neighbourhoods, source }: Props) {
   const router = useRouter();
   const searchParams = useSearchParams();
   const mounted = useMounted();
@@ -96,7 +99,12 @@ export function CrmBrowser({ properties, neighbourhoods }: Props) {
     }, SEARCH_DEBOUNCE_MS);
   };
 
-  const handleReset = () => commit(DEFAULT_FILTERS);
+  // Both reset buttons disappear once the filters are cleared, so focus moves to the result count instead of being lost.
+  const resultLine = useRef<HTMLParagraphElement>(null);
+  const handleReset = () => {
+    commit(DEFAULT_FILTERS);
+    resultLine.current?.focus({ preventScroll: true });
+  };
 
   const flowMid = useMemo(() => cashFlowMidpoints(properties), [properties]);
   const results = useMemo(
@@ -132,7 +140,7 @@ export function CrmBrowser({ properties, neighbourhoods }: Props) {
 
   return (
     <>
-      <section id="properties" aria-label="Properties" className="section">
+      <section id="properties" aria-label="Properties" className="section pt-[clamp(56px,6.5vw,96px)]">
         <div className="wrap">
           <div className="flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between lg:gap-12">
             <div>
@@ -166,7 +174,7 @@ export function CrmBrowser({ properties, neighbourhoods }: Props) {
           />
 
           <div className="mt-8 flex min-h-[59px] flex-wrap items-center justify-between gap-x-6 gap-y-3 border-b border-line pb-5">
-            <p className="text-[0.95rem] text-soft">
+            <p ref={resultLine} tabIndex={-1} className="text-[0.95rem] text-soft">
               <span role="status" aria-live="polite" aria-atomic="true" className="font-display font-medium text-ink">
                 {savedLoading
                   ? "Loading your saved properties"
@@ -193,6 +201,14 @@ export function CrmBrowser({ properties, neighbourhoods }: Props) {
               onReset={handleReset}
             />
           </div>
+
+          {results.length > 0 && !savedLoading ? (
+            <SourceNote
+              source={source}
+              disclaimer
+              className="mt-12 flex-nowrap! items-start! [&>svg]:mt-[3px]"
+            />
+          ) : null}
         </div>
       </section>
 

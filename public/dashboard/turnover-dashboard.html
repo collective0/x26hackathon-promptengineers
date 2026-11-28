@@ -9,6 +9,8 @@
 #voiceBubble iframe{display:block;width:100%;height:min(610px,72dvh);margin-top:8px;border:0;border-radius:12px;background:#101c23}
 #propertyFigures .cols label{min-width:0}
 #propertyFigures .cols input{max-width:none}
+#propertyFigures .amenities{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:6px;border:1px solid var(--line);border-radius:10px;padding:10px}
+#propertyFigures .amenities legend{font-weight:600;padding:0 4px}#propertyFigures .amenities label{display:flex;font-weight:400}#propertyFigures .amenities input{width:auto}
 #propertyFigures input[type=checkbox]{width:auto;flex:0 0 auto}
 .directory .record-actions{margin-top:12px;flex-wrap:wrap}
 .directory .record-actions a,.panel a.crm-link{color:var(--accent);font-weight:600;text-decoration:underline}
@@ -707,7 +709,7 @@ svg.leaflet-image-layer.leaflet-interactive path {
 <div id="content"></div></main></div></div><div id="toast" class="toast" role="status"></div>
 <script type="module">
 import { maximumMoneyCents, portfolioKey, readPortfolioRecords, writePortfolioRecords } from "./portfolio-store.js";
-import { hasCoordinates, migrateCrmProperties, propertyFromForm, replaceProperty, splitAddress } from "./crm-properties.js";
+import { amenityOptions, hasCoordinates, migrateCrmProperties, propertyFromForm, replaceProperty, splitAddress } from "./crm-properties.js";
 
 const $=id=>document.getElementById(id);
 const cash=n=>new Intl.NumberFormat('en-CA',{style:'currency',currency:'CAD',maximumFractionDigits:0}).format(n);
@@ -715,7 +717,7 @@ const recordedCash = new Intl.NumberFormat("en-CA", { style: "currency", currenc
 const escapeHtml=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const icon=s=>'<i data-lucide="'+s+'" aria-hidden="true"></i>';
 const icons=()=>window.lucide?.createIcons();
-const pages=[['planner','Investment planner','chart-no-axes-combined','Compare renovation and purchase returns using the same cash budget.'],['discover','Sample opportunities','map-pin','Review sample estimates, operating costs and sublet permission.'],['value','Property values','building-2','Review sample comparable sales and explore future scenarios.']];
+const pages=[['planner','Investment planner','chart-no-axes-combined','Compare renovation and purchase returns using the same cash budget.']];
 for(const [target,items] of [['investNav',pages]]){
   $(target).innerHTML=items.map(([id,title,symbol])=>'<button data-go="'+id+'">'+icon(symbol)+title+'</button>').join('')
     + '<a class="crm-link" href="/dashboard/discover">Find rentals</a><a class="crm-link" href="/dashboard/documents">Documents</a><a class="crm-link" href="/dashboard/voiceos">Connect VoiceOS</a><button type="button" id="navVoice" aria-controls="voiceBubble" aria-expanded="false">'+icon('mic')+'Voice Agent</button>';
@@ -784,8 +786,7 @@ function propertyPins() {
     const { address, city } = splitAddress(pin.address);
     return !records.some((record) => record.address.toLowerCase() === address.toLowerCase() && record.city.toLowerCase() === city.toLowerCase());
   });
-  const samples = saved.length || pending.length ? [] : demoPins.filter((pin) => !(state.hiddenDemoPins ?? []).includes(pinKey(pin)));
-  return [...saved, ...pending, ...samples];
+  return [...saved, ...pending];
 }
 let openAddress='',pendingRemoval='',manualAddress=null;
 function showProperty(p,scroll=true){
@@ -800,10 +801,10 @@ function drawDirectory(){
  const list=$('propertyList'),panel=$('propertyDetail');if(!list||!panel)return;
   const pins=propertyPins(),active=pins.find(p=>pinKey(p)===openAddress) ?? (openAddress === "new-address" ? manualAddress : null);
   const saved = pins.filter((pin) => !pin.option).length;
-  document.querySelector('.geoTitle small').textContent = saved ? `${saved} saved ${saved === 1 ? "address" : "addresses"}` : pins.length ? "Sample map · Add your first address" : "Add your first address";
+  document.querySelector('.geoTitle small').textContent = saved ? `${saved} saved ${saved === 1 ? "address" : "addresses"}` : "Add your first address";
  list.innerHTML=pins.map(p=>{const k=pinKey(p),confirm=pendingRemoval===k;
     const key = escapeHtml(k);
-    return '<div class="addressRow"><button class="addressLink" data-openpin="'+key+'" aria-pressed="'+(k===openAddress)+'"><strong>'+escapeHtml(p.name)+'</strong><small>'+escapeHtml(p.address)+(p.option?' · Sample':'')+'</small></button><div class="row">'+(confirm?'<button data-cancelpin>Cancel</button><button class="removePin" data-deletepin="'+key+'">Confirm removal</button>':'<button class="removePin" data-removepin="'+key+'" aria-label="Remove '+escapeHtml(p.name)+'">Remove</button>')+'</div></div>';
+    return '<div class="addressRow"><button class="addressLink" data-openpin="'+key+'" aria-pressed="'+(k===openAddress)+'"><strong>'+escapeHtml(p.name)+'</strong><small>'+escapeHtml(p.address)+'</small></button><div class="row">'+(confirm?'<button data-cancelpin>Cancel</button><button class="removePin" data-deletepin="'+key+'">Confirm removal</button>':'<button class="removePin" data-removepin="'+key+'" aria-label="Remove '+escapeHtml(p.name)+'">Remove</button>')+'</div></div>';
   }).join('')||'<p class="muted">Use Add address to enter your first property.</p>';
  panel.hidden=!active;if(!active){panel.replaceChildren();return}
   const record = active.record;
@@ -815,17 +816,15 @@ function drawDirectory(){
   const payment = (record?.monthlyPaymentCents ?? 0) / 100;
   const field = (name, label, value, required = false) => `<label>${label}<input name="${name}" type="number" min="0" max="1000000" step="0.01" value="${escapeHtml(value)}" ${required ? "required" : ""}></label>`;
   panel.innerHTML = `<div class="row between"><div><h2>${escapeHtml(active.name)}</h2><p class="muted">${escapeHtml(active.address)}</p></div><button type="button" data-closepin>Close</button></div>`;
-  if (active.option) {
-    const sample = options.find((option) => option.id === active.option);
-    panel.innerHTML += '<p class="muted">Sample property</p>' + detail([["Renovation estimate", cash(total(sample))], ["Projected annual return", pct(sample)]]);
-    return;
-  }
   if (record) {
     const costs = record.monthlyOtherCostCents + record.monthlyMaintenanceCents + record.monthlyPaymentCents;
     panel.innerHTML += detail([["Monthly rent", recordedCash.format(rent)], ["Monthly costs", recordedCash.format(costs / 100)],
-      ["Monthly cash flow", recordedCash.format((record.monthlyRentCents - costs) / 100)]]);
+      ["Monthly cash flow", recordedCash.format((record.monthlyRentCents - costs) / 100)],
+      ["Area quality", record.area ? `${record.area.index}/100${record.area.source === "openstreetmap" ? " · OpenStreetMap" : ""}` : "Not scored"],
+      ["Amenities", record.amenities ? `${record.amenities.length} recorded` : "Not recorded"]]);
     panel.innerHTML += `<div class="row record-actions"><button type="button" class="primary" data-voice-property="${escapeHtml(record.id)}">Ask about this property</button>
-      <a href="/dashboard/portfolio#property-${encodeURIComponent(record.id)}">Add upgrade quote</a></div>`;
+      <button type="button" data-score-area="${escapeHtml(record.id)}">Score area</button>
+      <a href="/dashboard/portfolio#property-${encodeURIComponent(record.id)}">Add upgrade quote</a></div><p id="areaStatus" class="muted" role="status"></p>`;
   }
   panel.innerHTML += `<details ${record ? "" : "open"}><summary>${record ? "Edit monthly figures" : "Enter property and monthly figures"}</summary>
     <form id="propertyFigures" class="space" aria-label="Property figures">
@@ -840,6 +839,13 @@ function drawDirectory(){
         ${field("payment", "Mortgage or head lease (CAD)", record ? payment : "")}
       </div>
       <label class="row space"><input type="checkbox" name="permission" ${record?.subletPermission ? "checked" : ""}> Written permission to sublet and improve the unit</label>
+      <fieldset class="space amenities"><legend>Amenities the unit has now</legend><input type="hidden" name="amenitiesRecorded" value="1">
+        ${amenityOptions.map(([key, label]) => `<label class="row"><input type="checkbox" name="amenity" value="${key}" ${record?.amenities?.includes(key) ? "checked" : ""}> ${label}</label>`).join("")}
+      </fieldset>
+      <div class="cols space">
+        <label>Condition<select name="condition">${[["", "Not recorded"], ["dated", "Dated"], ["average", "Average"], ["updated", "Recently updated"]].map(([value, label]) => `<option value="${value}" ${(record?.condition ?? "") === value ? "selected" : ""}>${label}</option>`).join("")}</select></label>
+        <label>Area quality (0–100)<input name="areaIndex" type="number" min="0" max="100" step="1" value="${escapeHtml(record?.area?.index ?? "")}" placeholder="Use Score area"></label>
+      </div>
       <p id="propertyError" role="alert"></p>
       <button class="primary">Save figures</button>
     </form></details>`;
@@ -896,7 +902,7 @@ function mountMap(){
  streetMap=L.map(frame,{scrollWheelZoom:false,zoomControl:true});const map=streetMap;
  const pins=propertyPins().filter(hasCoordinates);
  if(mapCamera)map.setView(...mapCamera);else if(!pins.length)map.setView([43.65,-79.38],12);else map.fitBounds(pins.map(p=>[p.lat,p.lng]),{padding:[40,40],maxZoom:16});
- const tiles=L.tileLayer('https://basemaps.cartocdn.com/light_all/{z}/{x}/{y}.png',{maxZoom:19,attribution:'&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> · &copy; <a href="https://carto.com/attributions">CARTO</a>'}).addTo(map);
+ const tiles=L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,referrerPolicy:'strict-origin-when-cross-origin',attribution:'&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'}).addTo(map);
  tiles.on('tileerror',()=>{frame.dataset.tileError='true'});tiles.on('tileload',()=>{delete frame.dataset.tileError});
  const boxes=[];satelliteMap=null;
  function enableSatellite(){
@@ -944,9 +950,49 @@ function go(id){closeSiteMenu();if(!pages.some(p=>p[0]===id))id='planner';page=i
 function render(){
   title();mountMap();
   document.querySelectorAll('[data-go]').forEach(b=>b.dataset.go===page?b.setAttribute('aria-current','page'):b.removeAttribute('aria-current'));
-  $('content').innerHTML=({planner,discover,value})[page]();
+  $('content').innerHTML=planner();
   icons();
+  if (page === "planner") loadRoi();
 }
+let roiRequest = 0;
+async function loadRoi() {
+  const box = $("roiResult"), properties = readPortfolioRecords(), budgetCents = Math.round(available() * 100);
+  if (!box || !properties.length) return;
+  const request = ++roiRequest;
+  const show = (html) => { if (request === roiRequest && $("roiResult")) $("roiResult").innerHTML = `<h2>Best upgrade for ${cash(available())}</h2>` + html; };
+  if (budgetCents < 1 || budgetCents > maximumMoneyCents) return show('<p class="muted space">Enter the cash you have available above.</p>');
+  try {
+    const response = await fetch("/api/budget-plan", { method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ budgetCents, propertyIds: properties.map((p) => p.id), objective: "highest-roi", portfolio: properties }) });
+    const body = await response.json();
+    if (!body.ok) return show(`<p class="space">${escapeHtml(body.error?.message ?? "The comparison failed.")}</p>`);
+    const plan = body.data, top = plan.recommendations[0];
+    const line = (item) => `${cash(item.costs.totalCents / 100)} incl. ${cash(item.costs.laborCents / 100)} labor · ${item.estimatedAnnualReturnPercent.low}% a year · ${item.basis === "estimate" ? "estimate" : "your quote"}`;
+    show(top ? `<p class="space"><strong>${escapeHtml(top.title)}</strong> at ${escapeHtml(top.propertyName)}</p><p class="muted">${escapeHtml(top.rationale)}</p>`
+      + detail([["Total cost", cash(plan.totalCostCents / 100)], ["Labor", cash(top.costs.laborCents / 100)],
+        ["Estimated annual ROI", `${top.estimatedAnnualReturnPercent.low}%`], ["Annual net gain", cash(top.estimatedAnnualNetIncomeIncrease.lowCents / 100)],
+        ["Cash left", cash(plan.unallocatedCents / 100)]])
+      + (plan.alternatives?.length ? `<h3 class="space">Next best</h3>${plan.alternatives.map((item) => `<p class="entry"><strong>${escapeHtml(item.title)}</strong> at ${escapeHtml(item.propertyName)}<br><small>${line(item)}</small></p>`).join("")}` : "")
+      + `<small class="space" style="display:block">${plan.limitations.map(escapeHtml).join(" ")}</small>`
+      : `<p class="space">${escapeHtml(plan.explanation)}</p><small>${plan.limitations.map(escapeHtml).join(" ")}</small>`);
+  } catch { show('<p class="space">The comparison could not be loaded. Check your connection and try again.</p>'); }
+}
+async function scoreArea(id) {
+  const record = readPortfolioRecords().find((item) => item.id === id), status = $("areaStatus");
+  if (!record) return;
+  if (status) status.textContent = "Counting nearby transit, groceries, schools, parks, pharmacies and cafés…";
+  try {
+    const response = await fetch("/api/area-quality", { method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ address: record.address, city: record.city, ...(record.coordinates ? { coordinates: record.coordinates } : {}) }) });
+    const body = await response.json();
+    if (!body.ok) throw new Error(body.error?.message);
+    const latest = readPortfolioRecords();
+    writePortfolioRecords(latest.map((item) => item.id === id ? { ...item, area: body.data.area, coordinates: item.coordinates ?? body.data.coordinates } : item));
+    notice(`Area quality ${body.data.area.index}/100 saved`);
+    render();
+  } catch (error) { if ($("areaStatus")) $("areaStatus").textContent = error instanceof Error && error.message ? error.message : "The area lookup failed."; }
+}
+document.addEventListener("click", (event) => { const id = event.target.closest("[data-score-area]")?.dataset.scoreArea; if (id) scoreArea(id); });
 function field(name,id,value){return '<label>'+name+'<input id="'+id+'" name="'+id+'" type="number" min="0" max="10000000" step="1" value="'+value+'" required></label>'}
 function detail(items){return '<dl>'+items.map(([a,b])=>'<div><dt>'+a+'</dt><dd>'+b+'</dd></div>').join('')+'</dl>'}
 function planner(){
@@ -961,20 +1007,9 @@ function planner(){
         <div><small>Available to invest</small><div class="number">${cash(available())}</div><button>Apply budget</button></div></form>
       <p class="space muted">${properties.length} saved ${properties.length === 1 ? "property" : "properties"} · ${quoteCount} upgrade ${quoteCount === 1 ? "quote" : "quotes"}</p>
       <p class="row space"><a class="crm-link" href="${plannerUrl}">Compare returns and manage quotes</a><button type="button" class="primary" id="plannerVoice">Ask Voice Agent</button></p>
-    </section>${savedScenarios()}</div>`;
+    </section><section class="panel" id="roiResult" aria-live="polite"><h2>Best upgrade for ${cash(available())}</h2><p class="muted space">Comparing your properties…</p></section></div>`;
   }
-  const top=best(),o=options.find(x=>x.id===selected)||top||shortlist()[0],t=total(o),rows=shortlist().filter(x=>filter==='all'||x.type===filter);
-  const payback=o.gain.slice().reverse().map(x=>(t/x).toFixed(1)).join('–')+' years';
-  const labels=o.type==='Upgrade'?costLabels:['Down payment','Closing costs','Immediate repairs'];
-  return `<div class="stack"><div class="split"><section class="panel"><div class="row between"><h2>Compare sample investments</h2><label>Show<select id="filter"><option value="all">All options</option><option value="Upgrade" ${filter==='Upgrade'?'selected':''}>Upgrades</option><option value="Purchase" ${filter==='Purchase'?'selected':''}>Purchases</option></select></label></div>
-  <form id="budgetForm" class="cols space">${field('Cash available','budget',state.budget)}${field('Keep in reserve','reserve',state.reserve)}<div><small>Available to invest</small><div class="number">${cash(available())}</div><button>Apply budget</button></div></form>
-  <p class="space muted">${top?'Highest projected return within budget: '+top.title:'No options fit your spending limit.'}</p>
-  ${rows.map(x=>`<button class="option" data-select="${x.id}" aria-pressed="${x===o}"><span><strong>${x.title}</strong><br><small>${x.work}</small></span><span><strong>${pct(x)}</strong><br><small>${cash(total(x))} · ${total(x)<=available()?'Fits budget':'Over budget'}</small></span></button>`).join('')}</section>
-  <section class="panel"><div class="row between"><h2>${o.title}</h2><span class="tag">${o.work}</span></div>${detail([['Upfront cash',cash(t)],[o.type==='Upgrade'?'Monthly rent uplift':'Estimated monthly rent',moneyRange(...o.rent)],['Annual net cash-flow gain',moneyRange(...o.gain)],['Annual cash-on-cash return',pct(o)],['Simple payback',payback],...(o.id==='cedar'&&maintenance()?[['Previously budgeted repairs',cash(maintenance())]]:[])])}
-  <small>Returns use sample cash-flow ranges divided by upfront cash. Payback assumes a steady annual gain.</small>
-  <details><summary>Edit cost assumptions</summary><form id="costForm" data-id="${o.id}"><div class="cols space">${costRows(o).map((v,i)=>field(labels[i],'cost'+i,v)).join('')}</div><button class="space">Update estimate</button></form></details>
-  <button class="primary space" data-save="${o.id}">Save scenario</button></section></div>
-  ${savedScenarios()}</div>`;
+  return `<div class="stack"><section class="panel"><h2>Compare your property upgrades</h2><p class="muted space">Add your first address on the map above. Record its rent, costs and current amenities, and Turnover will rank the upgrades with the best return for your cash.</p></section></div>`;
 }
 function savedScenarios() {
   return `<section class="panel"><h2>Saved sample scenarios</h2>${state.saved.length ? state.saved.map(s=>`<p class="entry">${escapeHtml(s.title)} · ${cash(s.cost)} upfront · ${escapeHtml(s.return)} annual return · ${cash(s.reserve)} reserve</p>`).join("") : "<p class=\"muted\">Save an option to keep its budget and assumptions for comparison.</p>"}</section>`;

@@ -55,7 +55,13 @@ It enforces mutually exclusive work and excludes unverified sublet permission.
 typed questions, budget answers and reproducible itemized plans. Desktop
 VoiceOS can use MCP at `/api/voiceos/mcp` on loopback or the standalone
 `integrations/voiceos` folder. VoiceOS in-app speech/card acceptance is pending.
-No database, authentication, AI provider, or hosting service has been provisioned.
+Saved properties can record current amenities, condition and an area quality
+index (0–100) from nearby OpenStreetMap amenities via `POST /api/area-quality`.
+The portfolio planner adds conservative estimates for missing amenities next to
+saved quotes and returns ranked `alternatives`. VoiceOS `find_rentals` ranks saved
+leads by monthly spread against the Statistics Canada rent for their size, and
+`prepare_rental_document` can complete an N4 worksheet once arrears are confirmed.
+Hosting is Vercel with a private Blob store for VoiceOS workspaces.
 Use installed versions and `package-lock.json` as the dependency source of truth.
 The starter uses Next's Webpack path and Tailwind PostCSS because the Turbopack
 CSS worker exited during compilation on this Windows host, including outside

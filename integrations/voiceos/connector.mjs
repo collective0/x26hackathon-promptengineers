@@ -72,12 +72,35 @@ export function createToolServer(base, handlers) {
   const definition = (name) => manifest.tools.find((tool) => tool.name === name);
   server.registerTool("list_properties", {
     title: linked ? "List saved CRM properties" : definition("list_properties").title,
-    description: linked ? "Get this Turnover workspace's saved properties, including IDs, monthly rent, maintenance, expenses, cash flow and quote counts. Use this to match a property the user names." : definition("list_properties").description,
+    description: linked ? "Get this Turnover workspace's saved properties, including IDs, monthly rent, maintenance, expenses, cash flow, quote counts, current amenities, condition and area quality index (0-100, from nearby OpenStreetMap transit, groceries, schools, parks, pharmacies and cafés). Use this to match a property the user names." : definition("list_properties").description,
     inputSchema: z.object({}).strict(),
     annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
   }, safeHandler(async () => {
     const data = await listProperties();
-    const notice = linked ? "Figures from your saved CRM entries." : "Fictional sample data, not live property listings.";
+    if (linked) {
+      const totalRent = data.properties.reduce((sum, item) => sum + item.estimatedMonthlyRent.lowCents, 0);
+      const totalFlow = data.properties.reduce((sum, item) => sum + item.estimatedMonthlyCashFlow.lowCents, 0);
+      const scored = data.properties.filter((item) => typeof item.area?.index === "number").length;
+      return textResult({ ...data, dashboardUrl: new URL("/dashboard", base).href }, [turnoverWidget({
+        title: data.properties.length ? `${data.properties.length} saved ${data.properties.length === 1 ? "property" : "properties"}` : "No saved properties yet",
+        source: "Turnover · Your CRM",
+        detail: data.properties.length ? "" : "Add a property in Turnover to use it here.",
+        metrics: data.properties.length ? [
+          { label: "Monthly rent", value: money(totalRent) },
+          { label: "Monthly cash flow", value: money(totalFlow), tone: totalFlow < 0 ? "bad" : totalFlow > 0 ? "good" : undefined },
+          { label: "Area scores", value: `${scored} of ${data.properties.length}` },
+        ] : [],
+        rows: data.properties.map((item) => ({
+          title: item.name,
+          subtitle: [item.city, item.bedrooms === 0 ? "Studio" : `${item.bedrooms} bd`, item.strategy === "lease-to-sublet" ? `Sublet ${item.subletPermission}` : "Owned",
+            typeof item.area?.index === "number" ? `Area ${item.area.index}/100` : null].filter(Boolean).join(" · "),
+          trailing: `${money(item.estimatedMonthlyRent.lowCents)}/mo`,
+        })),
+        note: data.properties.length > 6 ? `Showing 6 of ${data.properties.length}. Every property is in the spoken answer.` : "",
+        url: new URL("/dashboard", base).href, linkLabel: "Open CRM",
+      })]);
+    }
+    const notice = "Fictional sample data, not live property listings.";
     const rows = data.properties.slice(0, 6).map((item) => ({ title: item.name.slice(0, 60),
       subtitle: linked ? item.location : `ID: ${item.id}`.slice(0, 72), trailing: `${money(item.estimatedMonthlyRent.lowCents)}/mo` }));
     return textResult({ ...data, notice }, [
@@ -87,7 +110,7 @@ export function createToolServer(base, handlers) {
   }));
   server.registerTool("plan_improvements", {
     title: definition("plan_improvements").title,
-    description: linked ? "Compare upgrades from this workspace's saved quotes using a CAD budget. Omit IDs to compare all properties. Use highest-roi for return per dollar and annual-income for total annual gain. State the property, upgrade, labor, total, annual ROI and unspent cash." : definition("plan_improvements").description,
+    description: linked ? "Answer 'I have $X left over, which upgrade on which property gives the best ROI?'. Compares the user's saved quotes and Turnover's estimates for amenities each saved property lacks, scaled to its rent, bedrooms, condition and area quality index. Omit IDs to compare all properties. Use highest-roi for return per dollar and annual-income for total annual gain. State the property, upgrade, total cost, labor, annual ROI, cash left and whether it is a quote or an estimate, then mention the top alternatives." : definition("plan_improvements").description,
     inputSchema: z.object({
       budgetCad: z.number().min(0.01).max(1000000).refine((value) => Math.abs(value * 100 - Math.round(value * 100)) < 0.000001, "Use at most two decimal places.").describe(definition("plan_improvements").inputSchema.properties.budgetCad.description),
       propertyIds: z.array(z.string()).min(1).max(20).optional().describe(linked ? "Property IDs from list_properties. Omit to compare all saved properties." : definition("plan_improvements").inputSchema.properties.propertyIds.description),
@@ -108,12 +131,25 @@ export function createToolServer(base, handlers) {
     if (linked) {
       const laborCents = plan.recommendations.reduce((sum, item) => sum + item.costs.laborCents, 0);
       const first = plan.recommendations[0];
+      const basis = (item) => item.basis === "estimate" ? "Estimate" : "Your quote";
+      const roi = (item) => `${item.estimatedAnnualReturnPercent.low}%/yr`;
       return textResult({ ...plan, laborCents, dashboardUrl: dashboard.href }, [
         turnoverWidget({
-          title: first?.title ?? "No eligible upgrade fits",
-          source: "Turnover · Saved upgrade quotes",
-          detail: first ? `${first.propertyName} · ${money(plan.totalCostCents)} allocated` : "Your budget is still available.",
-          metrics: [primaryStat, { label: "Labor", value: money(laborCents) }, { label: "Cash left", value: money(plan.unallocatedCents) }],
+          title: first ? `${first.title} at ${first.propertyName}` : "No eligible upgrade fits",
+          source: `Turnover · Best ${plan.objective === "highest-roi" ? "ROI" : "annual gain"} for ${money(plan.budgetCents)}`,
+          detail: first ? first.rationale : plan.limitations.at(-1) ?? "Your budget is still available.",
+          metrics: first ? [
+            { label: "Annual ROI", value: roi(first), tone: "good" },
+            { label: "Total cost", value: money(plan.totalCostCents) },
+            { label: "Labor", value: money(laborCents) },
+            { label: "Cash left", value: money(plan.unallocatedCents) },
+          ] : [{ label: "Cash left", value: money(plan.unallocatedCents) }],
+          rows: (plan.alternatives ?? []).map((item) => ({
+            title: `${item.title} · ${item.propertyName}`,
+            subtitle: `${money(item.costs.totalCents)} incl. ${money(item.costs.laborCents)} labor · ${basis(item)}`,
+            trailing: roi(item),
+          })),
+          note: first?.basis === "estimate" ? "Estimated from typical Ontario costs, this unit's rent and its area score. Get a quote before committing." : "",
           url: dashboard.href, linkLabel: "Open itemized plan",
         }),
       ]);
@@ -128,7 +164,7 @@ export function createToolServer(base, handlers) {
   const city = z.enum(rentalTool.inputSchema.properties.city.enum).describe(rentalTool.inputSchema.properties.city.description);
   server.registerTool("find_rentals", {
     title: rentalTool.title, description: linked
-      ? `${rentalTool.description} When the user asks nearby, omit city for a single saved city or give the relevant propertyId from list_properties.`
+      ? `${rentalTool.description} savedLeads compares each saved property or lead in that city with the asking rent for its own size: marketRentCents is the rent the user could charge, monthlyPaymentCents the head lease or mortgage, monthlyMaintenanceCents the maintenance, and monthlySpreadCents what is left each month. Read the best leads aloud with those figures. For sublet leads, say whether permission is verified. When the user asks nearby, omit city for a single saved city or give the relevant propertyId from list_properties.`
       : rentalTool.description,
     inputSchema: z.object({
       city: linked ? city.optional() : city,
@@ -147,16 +183,32 @@ export function createToolServer(base, handlers) {
       title: address.slice(0, 60), subtitle: kind === "sale" ? "For sale" : "Monthly head lease",
       trailing: money(askingCents),
     })).slice(0, 5);
-    if (linked) return textResult({ ...result, dashboardUrl: dashboard.href }, [
-      turnoverWidget({ title: `${result.query.city} rental market`, source: result.benchmark?.quarter ?? "Turnover rental search",
-        detail: rows[0] ? `${rows[0].title} · ${rows[0].trailing}` : "Open the market report for current sale and lease search links.",
-        metrics: [
-          { label: "Asking rent / mo", value: result.benchmark ? money(result.benchmark.monthlyCents) : "Unavailable" },
-          { label: "Maintenance / mo", value: result.monthlyMaintenanceCents === null ? "Unavailable" : money(result.monthlyMaintenanceCents) },
-        ],
-        url: dashboard.href, linkLabel: "Open rental search",
-      }),
-    ]);
+    if (linked) {
+      const leads = result.savedLeads ?? [];
+      const beds = result.query.bedrooms === 0 ? "studio" : `${result.query.bedrooms}${result.query.bedrooms === 3 ? "+" : ""}-bedroom`;
+      const leadRows = leads.map((lead) => ({
+        title: lead.address,
+        subtitle: [lead.bedrooms === 0 ? "Studio" : `${lead.bedrooms} bd`, `pays ${money(lead.monthlyPaymentCents)}`,
+          lead.monthlyMaintenanceCents === null ? null : `maint. ${money(lead.monthlyMaintenanceCents)}`,
+          lead.strategy === "lease-to-sublet" ? `permission ${lead.subletPermission}` : null].filter(Boolean).join(" · "),
+        trailing: lead.monthlySpreadCents === null ? "No benchmark" : `${lead.monthlySpreadCents >= 0 ? "+" : "−"}${money(Math.abs(lead.monthlySpreadCents))}/mo`,
+        tone: lead.monthlySpreadCents === null ? undefined : lead.monthlySpreadCents >= 0 ? "good" : "bad",
+      }));
+      return textResult({ ...result, dashboardUrl: dashboard.href }, [
+        turnoverWidget({ title: leads.length ? `${result.query.city} ${result.query.strategy === "buy-to-rent" ? "purchase" : result.query.strategy === "lease-to-sublet" ? "sublet" : "rental"} leads by monthly spread` : `${result.query.city} ${beds} rentals`,
+          source: result.benchmark ? `Statistics Canada asking rent · ${result.benchmark.quarter}` : "Turnover rental search",
+          detail: leads.length ? `${leads.length} saved ${leads.length === 1 ? "lead" : "leads"}. Spread = rent you could charge for each unit's size, less what you pay and maintenance.`
+            : rows[0] ? `${rows[0].title} · ${rows[0].trailing}` : "Add leads in Turnover, or open the search links for current listings.",
+          metrics: [
+            { label: `${beds[0].toUpperCase()}${beds.slice(1)} market rent`, value: result.benchmark ? money(result.benchmark.monthlyCents) : "Unavailable" },
+            { label: `Maintenance (${result.query.maintenancePct}%)`, value: result.monthlyMaintenanceCents === null ? "Unavailable" : money(result.monthlyMaintenanceCents) },
+          ],
+          rows: leadRows.length ? leadRows : rows,
+          note: result.listingStatus === "live" ? "" : "Live listing feed not connected; spreads use your saved leads.",
+          url: dashboard.href, linkLabel: "Open rental search",
+        }),
+      ]);
+    }
     return textResult({ ...result, dashboardUrl: dashboard.href }, [
       { type: "header", title: `${result.query.city} rental market`, trailing: result.benchmark?.quarter ?? "Rent data unavailable" },
       { type: "stats", items: [
@@ -168,6 +220,9 @@ export function createToolServer(base, handlers) {
   }));
   if (calendarEvents && prepareDocument) {
     const action = z.enum(["rent-reminder", "new-lease", "n4"]);
+    const fieldNames = { landlord: "landlord name", tenant: "tenant names", postal: "postal code", rentDay: "rent due day",
+      periodStart: "rent period start", periodEnd: "rent period end", paidCad: "amount paid", deliveryDate: "hand-delivery date",
+      confirmedArrears: "landlord's confirmation of the overdue balance" };
     const readOnly = { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: true };
     server.registerTool("list_calendar_events", {
       title: "List rental calendar events",
@@ -176,29 +231,45 @@ export function createToolServer(base, handlers) {
       annotations: readOnly,
     }, safeHandler(async (query) => {
       const result = await calendarEvents(query);
-      return textResult(result, [
-        { type: "header", title: "Turnover rental calendar", trailing: result.calendarStatus === "live" ? "Live calendar" : "Imported events" },
-        { type: "list", rows: result.events.length ? result.events.slice(0, 6).map((event) => ({
-          title: event.title.slice(0, 60), subtitle: event.date,
-        })) : [{ title: "No matching rental events" }] },
-      ]);
+      const kinds = { "rent-reminder": "Rent due", "new-lease": "New lease", n4: "Overdue rent" };
+      return textResult(result, [turnoverWidget({
+        title: result.events.length ? `${result.events.length} rental ${result.events.length === 1 ? "event" : "events"}` : "No matching rental events",
+        source: `Turnover · ${result.calendarStatus === "live" ? "Live calendar" : result.calendarStatus === "imported" ? "Imported calendar" : "Last import (feed unavailable)"}`,
+        detail: result.events.length ? "Say which one to draft: a rent reminder, a lease, or an N4 worksheet." : "Import a rental calendar in Turnover Documents.",
+        rows: result.events.map((event) => ({ title: event.title, subtitle: kinds[event.action], trailing: event.date, tone: event.action === "n4" ? "bad" : undefined })),
+        url: result.dashboardUrl, linkLabel: "Open documents",
+      })]);
     }));
     server.registerTool("prepare_rental_document", {
       title: "Prepare a rental document",
-      description: "Prepare a rent reminder, Ontario standard lease draft, or N4 review worksheet using a saved property and calendar event. Find IDs with list_calendar_events and list_properties. Ask for missing identity fields to draft a reminder or lease, or open the prefilled review in Turnover. N4 requires human ledger review in Turnover. These tools generate review material only.",
+      description: "Prepare a rent reminder, Ontario standard lease draft, or N4 review worksheet using a saved property and calendar event. Find IDs with list_calendar_events and list_properties. Ask for the fields listed in missing (landlord, tenant, postal code; rentDay for a lease) and call again to get the full draft. For an N4 eviction notice worksheet, ask for the unpaid rent period, the amount already paid and the hand-delivery date, read the owing amount back, and set confirmedArrears only after the landlord confirms it from their ledger. Read the draft's key lines aloud. These tools prepare review material only; the official Ontario form still has to be completed and served.",
       inputSchema: z.object({
         action: action.optional(), eventId: z.string().max(70).optional(), propertyId: z.uuid().optional(),
         landlord: z.string().min(1).max(90).optional(), tenant: z.string().min(1).max(90).optional(),
         postal: z.string().max(7).optional(), rentDay: z.number().int().min(1).max(28).optional(), termEnd: z.iso.date().optional(),
+        periodStart: z.iso.date().optional().describe("N4: first day of the unpaid rent period."),
+        periodEnd: z.iso.date().optional().describe("N4: last day of the unpaid rent period."),
+        paidCad: z.number().min(0).max(100000).optional().describe("N4: rent already paid for that period, in CAD."),
+        deliveryDate: z.iso.date().optional().describe("N4: planned hand-delivery date, today or later."),
+        terminationDate: z.iso.date().optional().describe("N4: termination date, at least 14 days after hand delivery. Defaults to 14 days after."),
+        confirmedArrears: z.boolean().optional().describe("N4: true only after the landlord confirms the overdue balance from their ledger."),
       }).strict(),
       annotations: readOnly,
     }, safeHandler(async (query) => {
       const result = await prepareDocument(query);
+      const lines = result.draft ? result.draft.sections.flatMap((section) => section.lines.map((line) => {
+        const [label, ...rest] = line.split("  ");
+        return rest.length ? { title: rest.join(" "), subtitle: label } : { title: line, subtitle: section.heading };
+      })) : [];
       return textResult(result, [
-        turnoverWidget({ title: result.title, source: "Turnover · Draft for review",
+        turnoverWidget({ title: result.draft ? result.draft.title : result.title, source: `Turnover · ${result.draft ? "Draft ready for review" : "Needs details"}`,
           detail: `${result.property} · ${result.event.date}. ${result.nextStep}`,
-          metrics: [{ label: "Recorded rent", value: money(result.rentCents) }],
-          url: result.dashboardUrl, linkLabel: "Open draft in Turnover",
+          metrics: [{ label: "Rent", value: money(result.rentCents) },
+            ...(result.draft?.action === "n4" ? [{ label: "Owing", value: money(result.draft.fields.rentCents - (result.draft.fields.paidCents ?? 0)), tone: "bad" }] : []),
+            ...(result.missing.length ? [{ label: "Still needed", value: String(result.missing.length) }] : [])],
+          rows: lines,
+          note: result.missing.length ? `Still needed: ${result.missing.map((key) => fieldNames[key] ?? key).join(", ")}.` : result.draft?.officialUrl ? "Transfer to the official Ontario form before use." : "",
+          url: result.dashboardUrl, linkLabel: "Open in Turnover",
         }),
       ]);
     }));

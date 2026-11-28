@@ -5,6 +5,31 @@ import { maximumMoneyCents, portfolioLimit } from "./portfolio-store.js";
  * @typedef {{lat: number, lng: number}} Coordinates
  */
 
+/** Same keys as amenityKeys in src/contracts/portfolio.ts. */
+export const amenityOptions = [
+  ["in-suite-laundry", "In-suite laundry"], ["dishwasher", "Dishwasher"], ["air-conditioning", "Air conditioning"],
+  ["updated-kitchen", "Updated kitchen"], ["updated-bathroom", "Updated bathroom"], ["modern-flooring", "Modern flooring"],
+  ["fresh-paint", "Fresh paint"], ["led-lighting", "LED lighting"], ["smart-lock", "Keyless entry"],
+  ["furnished", "Furnished"], ["parking", "Parking"], ["ev-charger", "EV charger"],
+];
+const amenityKeys = new Set(amenityOptions.map(([key]) => key));
+
+/** Reads amenity checkboxes only when the form recorded them (hidden `amenitiesRecorded` field). */
+export function amenitiesFromForm(form, existing) {
+  if (form.get("amenitiesRecorded") !== "1") return existing;
+  return [...new Set(form.getAll("amenity").map(String).filter((key) => amenityKeys.has(key)))];
+}
+
+/** Stores an area score typed by the user, or keeps the OpenStreetMap one when unchanged. */
+export function areaFromForm(form, existing) {
+  const raw = String(form.get("areaIndex") ?? "").trim();
+  if (!raw) return undefined;
+  const index = Number(raw);
+  if (!Number.isInteger(index) || index < 0 || index > 100) throw new Error("Enter an area score from 0 to 100.");
+  if (existing && existing.index === index) return existing;
+  return { index, source: "user", observedAt: new Date().toISOString() };
+}
+
 export function splitAddress(label) {
   const [address = "", city = ""] = String(label ?? "").split(",").map((part) => part.trim());
   return { address, city };
@@ -38,6 +63,12 @@ export function propertyFromForm(form, existing, coordinates) {
     throw new Error("Enter a street address, Ontario city and bedroom count.");
   }
   const strategy = form.get("strategy") === "lease-to-sublet" ? "lease-to-sublet" : "buy-to-rent";
+  const amenities = amenitiesFromForm(form, existing?.amenities);
+  const condition = ["dated", "average", "updated"].includes(String(form.get("condition"))) ? String(form.get("condition")) : existing?.condition;
+  const moved = existing && (existing.address !== address || existing.city !== city);
+  const kept = form.has("areaIndex") ? areaFromForm(form, existing?.area) : existing?.area;
+  // A map-derived score belongs to the old address; a new address needs a new lookup.
+  const area = moved && kept === existing?.area && kept?.source === "openstreetmap" ? undefined : kept;
   return {
     id: existing?.id ?? crypto.randomUUID(),
     address,
@@ -53,6 +84,9 @@ export function propertyFromForm(form, existing, coordinates) {
     observedAt: new Date().toISOString(),
     ...(hasCoordinates(coordinates) ? { coordinates } : {}),
     upgrades: existing?.upgrades ?? [],
+    ...(amenities ? { amenities } : {}),
+    ...(condition ? { condition } : {}),
+    ...(area ? { area } : {}),
   };
 }
 

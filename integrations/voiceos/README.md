@@ -6,6 +6,10 @@
 2. In VoiceOS, add a custom app using the listed **MCP URL**. Add a header named `Authorization` and paste the copied value including `Bearer`.
 3. In Agent Mode, ask **“Use Turnover to find the best upgrade for $1,000 CAD, including labor and cash left.”** The Turnover widget shows the result and opens the itemized plan in the CRM.
 
+Try **“I have $3,000 left over. Which upgrade on which property gives the best ROI?”** Turnover compares your saved quotes with estimates for each property's missing amenities. The estimates are scaled to the unit's rent, bedrooms, condition and **area quality index**, which counts nearby OpenStreetMap transit, groceries, schools, parks, pharmacies and cafés. Record amenities when you edit a property, and use **Score area** to add the index. The widget shows the best upgrade, its labor, ROI, cash left and the next-best options.
+
+Try **“Find sublet leads near me and tell me the rent I could charge and the maintenance”**. `find_rentals` compares each saved lead with the Statistics Canada asking rent for its own unit size and ranks them by monthly spread. Set `REPLIERS_API_KEY` on the deployment to add active listings.
+
 Try **“Find homes to buy or lease near my London property and estimate rent and maintenance”** or **“Find my next lease signing and prepare its lease draft.”** Import a rental .ics calendar in **Documents**, or connect a Google Calendar or Outlook iCal feed to refresh it when VoiceOS asks. VoiceOS can also open a prefilled N4 preparation worksheet for review of recorded overdue rent.
 
 Edits made in the paired browser sync to VoiceOS. Use **Sync now** to retry a failed sync, **Replace VoiceOS key** to revoke the prior key, or **Disconnect** to remove VoiceOS access and the synced copy. Use the paired CRM browser to open a detailed plan or download a prepared form. Desktop VoiceOS can read its replies aloud when **Spoken replies** is enabled.

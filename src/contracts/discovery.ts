@@ -35,6 +35,26 @@ export type RentalListing = {
   leaseSpreadCents: number | null;
   url: string;
 };
+/** A saved CRM property or lead compared with the public rent benchmark for its size. */
+export type SavedLeadEvaluation = {
+  propertyId: string;
+  address: string;
+  bedrooms: number;
+  strategy: "buy-to-rent" | "lease-to-sublet";
+  subletPermission: "not-applicable" | "verified" | "unverified";
+  /** Average asking rent for this unit size in the city: what you could expect to charge. */
+  marketRentCents: number | null;
+  benchmarkQuarter: string | null;
+  /** Monthly head lease or mortgage you recorded. */
+  monthlyPaymentCents: number;
+  /** Recorded maintenance, or the reserve percentage of market rent when none was recorded. */
+  monthlyMaintenanceCents: number | null;
+  maintenanceBasis: "recorded" | "reserve";
+  monthlyOtherCostCents: number;
+  /** Market rent less payment, maintenance and other costs. */
+  monthlySpreadCents: number | null;
+  areaQualityIndex: number | null;
+};
 export type DiscoveryResult = {
   query: DiscoveryQuery;
   fetchedAt: string;
@@ -43,4 +63,5 @@ export type DiscoveryResult = {
   listingStatus: "live" | "source-links" | "unavailable";
   links: { sale: string; lease: string };
   listings: RentalListing[];
+  savedLeads?: SavedLeadEvaluation[];
 };

@@ -108,16 +108,20 @@ export function answerPropertyQuestion(
     const excluded = selected.every((p) => p.subletPermission === "unverified");
     if (excluded) return reply("Confirm permission to sublet and make improvements. The whole budget stays available.", link);
     if (catalogue && !catalogue.upgrades.some((upgrade) => propertyIds.includes(upgrade.propertyId))) {
-      return reply("Add an upgrade quote with labor, materials and expected monthly benefit to compare returns.", "/dashboard/portfolio");
+      return reply("Record each property's current amenities, or add an upgrade quote with labor, materials and expected monthly benefit, to compare returns.", "/dashboard/portfolio");
     }
     return reply(useSaved ? "No eligible saved upgrade fits this budget. The whole budget stays available." : "No eligible sample upgrade fits this budget. The whole budget stays available.", link);
   }
-  const projects = plan.recommendations.map((p) => `${p.title} at ${p.propertyName}`).join(". ");
+  const projects = plan.recommendations.map((p) => `${p.title} at ${p.propertyName}`.replace(/\.$/, "")).join(". ");
   const labor = plan.recommendations.reduce((sum, p) => sum + p.costs.laborCents, 0);
   const annual = plan.estimatedAnnualNetIncomeIncrease;
   const rate = plan.estimatedAnnualReturnPercent!;
+  const basis = plan.recommendations.some((p) => p.basis === "estimate")
+    ? "using Turnover's cost and rent estimates for the missing amenity; get a quote before committing" : "using your saved figures";
+  const next = plan.alternatives?.[0];
+  const runnerUp = next ? ` Next best: ${next.title} at ${next.propertyName} for ${money(next.costs.totalCents)}, about ${next.estimatedAnnualReturnPercent.low}% a year.` : "";
   const estimate = useSaved
-    ? `${rate.low}% estimated annual ROI on ${money(annual.lowCents)} in annual net gain using your saved figures`
+    ? `${rate.low}% estimated annual ROI on ${money(annual.lowCents)} in annual net gain ${basis}.${runnerUp}`
     : `${rate.low}% to ${rate.high}% estimated annual ROI on a sample net gain of ${money(annual.lowCents)} to ${money(annual.highCents)} per year`;
-  return reply(`${projects}. Of your ${money(budgetCents)} budget, the project cost is ${money(plan.totalCostCents)} including ${money(labor)} in labor. You’d keep ${money(plan.unallocatedCents)}. That’s ${estimate}.`, link);
+  return reply(`${projects}. Of your ${money(budgetCents)} budget, the project cost is ${money(plan.totalCostCents)} including ${money(labor)} in labor. You’d keep ${money(plan.unallocatedCents)}. That’s ${estimate}${useSaved ? "" : "."}`, link);
 }

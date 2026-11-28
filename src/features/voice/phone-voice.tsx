@@ -18,7 +18,7 @@ const states: Record<Phase, string> = {
   idle: "Ready", requesting: "Opening microphone…", listening: "Listening…",
   meter: "Microphone is live", thinking: "Comparing upgrades…", speaking: "Reading your plan…",
 };
-const example = "Use the sample portfolio. I have $10,000. Which property upgrade gives me the best ROI and how much cash would I have left?";
+const example = "I have $3,000 left over. Which upgrade on which property gives the best ROI, and how much would I have left?";
 
 async function decodeRecording(clip: Blob) {
   const decoder = new OfflineAudioContext(1, 1, QUESTION_SAMPLE_RATE);
@@ -185,7 +185,7 @@ export function PhoneVoice({ serverSpeech, embedded, propertyId }: { serverSpeec
               <button type="submit" disabled={!question.trim()}>Ask</button></div>
           </form> : <div className={styles.actions}>
             <button type="button" onClick={() => { release(); setPhase("idle"); setTyping(true); setMessage(""); }}>Type a question</button>
-            <button type="button" onClick={() => void ask(example)}>Try sample plan <span aria-hidden="true">↗</span></button>
+            <button type="button" onClick={() => void ask(example)}>Try an example <span aria-hidden="true">↗</span></button>
           </div>}
         </section>
       </div>

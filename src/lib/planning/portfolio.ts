@@ -2,6 +2,8 @@ import { portfolioSchema, type PortfolioProperty } from "../../contracts/portfol
 import type { PropertySummary } from "../../contracts/turnover.ts";
 import type { UpgradeOption } from "../fixtures/properties.ts";
 import { ValidationError } from "./budget-plan.ts";
+import { amenityUpgradeEstimates } from "./amenity-upgrades.ts";
+import { describeArea } from "../area/quality.ts";
 
 const point = (cents: number) => ({ lowCents: cents, highCents: cents });
 
@@ -26,17 +28,24 @@ export function portfolioCatalogue(entries: PortfolioProperty[]) {
       estimatedMonthlyFinancingOrLeaseCost: point(entry.monthlyPaymentCents),
       estimatedMonthlyCashFlow: point(entry.monthlyRentCents - operating - entry.monthlyPaymentCents),
       sources: [{ label: "Your saved property figures", kind: "user-provided", url: null, observedAt: entry.observedAt }],
-      assumptions: ["Monthly costs include the amounts you entered for maintenance, other expenses and financing or head lease."],
+      assumptions: [
+        "Monthly costs include the amounts you entered for maintenance, other expenses and financing or head lease.",
+        ...(entry.area ? [describeArea(entry.area)] : []),
+      ],
     };
   });
-  const upgrades: UpgradeOption[] = entries.flatMap((entry) => entry.upgrades.map((upgrade) => ({
+  const upgrades: UpgradeOption[] = entries.flatMap((entry) => [...entry.upgrades.map((upgrade) => ({
     id: upgrade.id,
     title: upgrade.title,
     propertyId: entry.id,
-    group: upgrade.id,
+    group: upgrade.amenity ? `${entry.id}:${upgrade.amenity}` : upgrade.id,
+    basis: "quote" as const,
+    ...(upgrade.amenity ? { amenity: upgrade.amenity } : {}),
     rationale: "Uses your itemized upgrade quote and expected monthly net benefit.",
     costs: { materialsCents: upgrade.materialsCents, laborCents: upgrade.laborCents, permitsCents: 0, contingencyCents: upgrade.otherCostCents, lostRentCents: 0 },
     annualNetIncrease: point(upgrade.monthlyBenefitCents * 12),
-  })));
-  return { properties, upgrades };
+  })), ...amenityUpgradeEstimates(entry)]);
+  const missingAmenityRecords = entries.filter((entry) => !entry.amenities
+    && (entry.strategy === "buy-to-rent" || entry.subletPermission)).map((entry) => entry.id);
+  return { properties, upgrades, missingAmenityRecords };
 }

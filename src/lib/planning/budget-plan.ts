@@ -3,7 +3,7 @@ import { getSampleProperties, getSampleUpgrades, type UpgradeOption } from "../f
 
 export class ValidationError extends Error {}
 
-type PropertyCatalogue = { properties: PropertySummary[]; upgrades: UpgradeOption[] };
+type PropertyCatalogue = { properties: PropertySummary[]; upgrades: UpgradeOption[]; missingAmenityRecords?: string[] };
 
 export function validateBudgetRequest(value: unknown, properties = getSampleProperties()): Required<BudgetPlanRequest> {
   if (!value || typeof value !== "object" || Array.isArray(value)) throw new ValidationError("Provide a budget and selected property IDs.");
@@ -37,15 +37,17 @@ function recommendation(option: UpgradeOption, properties: PropertySummary[]): U
     estimatedAnnualNetIncomeIncrease: { ...option.annualNetIncrease },
     estimatedAnnualReturnPercent: { low: round(lowCents / totalCents * 100), high: round(highCents / totalCents * 100) },
     estimatedPaybackMonths: lowCents > 0 && highCents > 0 ? { low: round(totalCents / highCents * 12), high: round(totalCents / lowCents * 12) } : null,
-    sources: property.sources,
-    assumptions: property.sources[0]?.kind === "user-provided" ? [
+    ...(option.basis ? { basis: option.basis } : {}),
+    ...(option.amenity ? { amenity: option.amenity } : {}),
+    sources: option.sources ?? property.sources,
+    assumptions: option.assumptions ?? (property.sources[0]?.kind === "user-provided" ? [
       "Costs and recurring net benefits use your entries. Include incremental expenses and lost rent in your estimate.",
     ] : [
       "Fictional scenario with illustrative costs and returns.",
       "Annual net uplift includes modeled rent changes or savings less incremental ongoing expenses; it excludes appreciation and income tax.",
       "Assumes the work is permitted, feasible and completed between tenancies. Confirm actual costs, permissions and applicable rent rules before acting.",
       "Income benefits are assumed additive across different work groups; kitchen refresh and rebuild are mutually exclusive.",
-    ],
+    ]),
   };
 }
 
@@ -58,6 +60,16 @@ export function generateBudgetPlan(input: unknown, catalogue?: PropertyCatalogue
 
   // Exhaustive subset search is bounded by the seven fixed demo options. Revisit
   // this algorithm before accepting a provider-supplied or user-sized catalogue.
+  // Exact comparison of two single options by the request objective.
+  function ranksAbove(a: UpgradeOption, b: UpgradeOption) {
+    const [ca, cb] = [cost(a), cost(b)];
+    const [ia, ib] = [a.annualNetIncrease.lowCents, b.annualNetIncrease.lowCents];
+    if (request.objective === "highest-roi") {
+      const difference = BigInt(ia) * BigInt(cb) - BigInt(ib) * BigInt(ca);
+      if (difference !== BigInt(0)) return difference > BigInt(0);
+    } else if (ia !== ib) return ia > ib;
+    return ca !== cb ? ca < cb : a.id < b.id;
+  }
   let best: UpgradeOption[] = [];
   let bestIncome = 0;
   let bestCost = 0;
@@ -95,6 +107,11 @@ export function generateBudgetPlan(input: unknown, catalogue?: PropertyCatalogue
   } else {
     visit(0, [], new Set(), 0, 0);
   }
+  const chosen = new Set(best.map((option) => option.id));
+  const alternatives = catalogue ? candidates
+    .filter((option) => !chosen.has(option.id) && option.annualNetIncrease.lowCents > 0)
+    .sort((a, b) => ranksAbove(a, b) ? -1 : ranksAbove(b, a) ? 1 : 0)
+    .slice(0, 5).map((option) => recommendation(option, properties)) : undefined;
   const recommendations = best.map((option) => recommendation(option, properties)).sort((a, b) => b.estimatedAnnualReturnPercent.low - a.estimatedAnnualReturnPercent.low || a.id.localeCompare(b.id));
   const highIncome = best.reduce((total, option) => total + option.annualNetIncrease.highCents, 0);
   const objective = request.objective;
@@ -102,14 +119,18 @@ export function generateBudgetPlan(input: unknown, catalogue?: PropertyCatalogue
     currency: "CAD", objective, budgetCents: request.budgetCents, totalCostCents: bestCost,
     estimatedAnnualNetIncomeIncrease: { lowCents: bestIncome, highCents: highIncome },
     estimatedAnnualReturnPercent: bestCost ? { low: round(100 * bestIncome / bestCost), high: round(100 * highIncome / bestCost) } : null,
-    unallocatedCents: request.budgetCents - bestCost, recommendations, dataMode: catalogue ? "user-provided" : "sample",
+    unallocatedCents: request.budgetCents - bestCost, recommendations, ...(alternatives ? { alternatives } : {}), dataMode: catalogue ? "user-provided" : "sample",
     explanation: recommendations.length
       ? objective === "highest-roi"
         ? "This plan gives the highest estimated annual net income per dollar spent, using the lower end of each estimate. If returns tie, the plan keeps more of your budget available."
         : "This plan gives the largest estimated annual net income increase within your budget, using the lower end of each estimate. Ties favor the lower project cost."
       : "No eligible improvement fits this budget. Keep the budget unallocated or review the selected properties and permissions.",
     limitations: [
-      ...(catalogue ? ["Compares individual upgrades from your saved quotes. Annual ROI uses the monthly net benefit you entered and the total one-time cost."] : [
+      ...(catalogue ? [
+        "Compares individual upgrades: your saved quotes and estimates for amenities each property is missing. Annual ROI is the conservative annual net gain divided by the total one-time cost.",
+        ...(catalogue.upgrades.some((option) => option.basis === "estimate") ? ["Estimates use typical Ontario costs, scaled to each property's rent, bedrooms, condition and area quality. Get a quote before committing."] : []),
+        ...(catalogue.missingAmenityRecords?.length ? [`Record current amenities for ${catalogue.missingAmenityRecords.length} more ${catalogue.missingAmenityRecords.length === 1 ? "property" : "properties"} to include their upgrade estimates.`] : []),
+      ] : [
         "Properties, prices and income benefits come from the fictional sample portfolio.",
         "The sample comparison assumes independent upgrades have additive benefits.",
       ]),

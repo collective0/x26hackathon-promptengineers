@@ -52,6 +52,11 @@ export type UpgradeOption = {
   rationale: string;
   costs: { materialsCents: number; laborCents: number; permitsCents: number; contingencyCents: number; lostRentCents: number };
   annualNetIncrease: { lowCents: number; highCents: number };
+  /** Where the figures come from; defaults to the property's own sources. */
+  basis?: "sample" | "quote" | "estimate";
+  amenity?: string;
+  sources?: EvidenceSource[];
+  assumptions?: string[];
 };
 
 export function getSampleUpgrades(): UpgradeOption[] {

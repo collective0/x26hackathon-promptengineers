@@ -5,7 +5,7 @@ export type RequestStatus = "idle" | "loading" | "success" | "error";
 
 export type EvidenceSource = {
   label: string;
-  kind: "sample" | "user-provided" | "listing" | "public-data" | "contractor-quote";
+  kind: "sample" | "user-provided" | "listing" | "public-data" | "contractor-quote" | "estimate";
   url: string | null;
   observedAt: string;
 };
@@ -51,6 +51,9 @@ export type UpgradeRecommendation = {
   estimatedPaybackMonths: { low: number; high: number } | null;
   assumptions: string[];
   sources: EvidenceSource[];
+  /** quote: your saved quote. estimate: Turnover's estimate for a missing amenity. */
+  basis?: "sample" | "quote" | "estimate";
+  amenity?: string;
 };
 
 export type BudgetPlan = {
@@ -62,6 +65,8 @@ export type BudgetPlan = {
   totalCostCents: number;
   unallocatedCents: number;
   recommendations: UpgradeRecommendation[];
+  /** Other eligible upgrades that fit the budget, best first by the same objective. */
+  alternatives?: UpgradeRecommendation[];
   explanation: string;
   dataMode: "sample" | "user-provided" | "live";
   limitations: string[];

@@ -3,7 +3,7 @@ import type { BudgetPlanRequest } from "../../contracts/turnover.ts";
 import { generateRentalDraft } from "../calendar/drafts.ts";
 import { fetchCalendarSource } from "../calendar/feed.ts";
 import { datePlusDays, parseRentalCalendar, torontoDate, type CalendarAction } from "../calendar/rental-calendar.ts";
-import { findRentalMarket } from "../discovery/rentals.ts";
+import { evaluateSavedLeads, findRentalMarket } from "../discovery/rentals.ts";
 import { generateBudgetPlan, ValidationError } from "../planning/budget-plan.ts";
 import { portfolioCatalogue } from "../planning/portfolio.ts";
 import type { VoiceWorkspace } from "./workspace.ts";
@@ -18,6 +18,8 @@ type CalendarQuery = { action?: CalendarAction; withinDays?: number };
 type DocumentQuery = {
   action?: CalendarAction; eventId?: string; propertyId?: string;
   landlord?: string; tenant?: string; postal?: string; rentDay?: number; termEnd?: string;
+  /** N4 only: the overdue ledger the landlord has confirmed. */
+  periodStart?: string; periodEnd?: string; paidCad?: number; deliveryDate?: string; terminationDate?: string; confirmedArrears?: boolean;
 };
 
 export function workspaceTools(base: string, workspace: VoiceWorkspace) {
@@ -49,6 +51,7 @@ export function workspaceTools(base: string, workspace: VoiceWorkspace) {
       properties: catalogue.properties.map((summary, index) => ({
         ...summary, city: portfolio[index].city, bedrooms: portfolio[index].bedrooms,
         monthlyMaintenanceCents: portfolio[index].monthlyMaintenanceCents, upgradeQuoteCount: portfolio[index].upgrades.length,
+        amenities: portfolio[index].amenities ?? null, condition: portfolio[index].condition ?? null, area: portfolio[index].area ?? null,
       })),
       currency: "CAD", dataMode: "user-provided",
     }),
@@ -64,10 +67,16 @@ export function workspaceTools(base: string, workspace: VoiceWorkspace) {
       const local = selected ?? (!query.city && cities.size === 1 ? portfolio[0] : undefined);
       const city = query.city ?? marketNames.find((name) => name.toLowerCase() === local?.city.toLowerCase());
       if (!city) throw new ValidationError("Which Ontario city should I search? You can also name a saved property.");
-      return findRentalMarket({ ...query, city, bedrooms: query.bedrooms ?? (local ? Math.min(local.bedrooms, 3) : undefined) });
+      const market = await findRentalMarket({ ...query, city, bedrooms: query.bedrooms ?? (local ? Math.min(local.bedrooms, 3) : undefined) });
+      const strategy = market.query.strategy;
+      const candidates = portfolio.filter((property) => strategy === "both" || property.strategy === strategy);
+      const savedLeads = await evaluateSavedLeads(candidates, market.query.city, market.query.maintenancePct,
+        { bedrooms: market.query.bedrooms, housing: market.query.housing, benchmark: market.benchmark });
+      return { ...market, savedLeads };
     },
     calendarEvents,
-    async prepareDocument({ action, eventId, propertyId, landlord, tenant, postal, rentDay, termEnd }: DocumentQuery) {
+    async prepareDocument({ action, eventId, propertyId, landlord, tenant, postal, rentDay, termEnd,
+      periodStart, periodEnd, paidCad, deliveryDate, terminationDate, confirmedArrears }: DocumentQuery) {
       const calendarView = await calendarEvents({ action });
       const events = calendarView.events;
       const event = eventId ? events.find((item) => item.id === eventId) : events.length === 1 ? events[0] : undefined;
@@ -82,15 +91,28 @@ export function workspaceTools(base: string, workspace: VoiceWorkspace) {
       if (!property) throw new ValidationError("Choose a saved Turnover property for this event.");
       const link = new URL(documentsUrl);
       link.search = new URLSearchParams({ action: event.action, date: event.date, propertyId: property.id }).toString();
-      const draft = event.action !== "n4" && landlord && tenant && postal && (event.action !== "new-lease" || rentDay)
+      const n4Ready = event.action === "n4" && confirmedArrears === true && periodStart && periodEnd && deliveryDate;
+      const ready = landlord && tenant && postal && (event.action === "rent-reminder" || (event.action === "new-lease" && rentDay) || n4Ready);
+      const draft = ready
         ? generateRentalDraft({ action: event.action, landlord, tenant, postal, address: property.address, city: property.city,
           eventDate: event.date, rentCents: property.monthlyRentCents, rentDay: rentDay ?? 1, termEnd: termEnd ?? "",
-          periodStart: "", periodEnd: "", paidCents: 0, deliveryDate: "", terminationDate: "", confirmedArrears: false })
+          periodStart: periodStart ?? "", periodEnd: periodEnd ?? "", paidCents: Math.round((paidCad ?? 0) * 100),
+          deliveryDate: deliveryDate ?? "",
+          // Monthly rent: the earliest termination date is 14 days after hand delivery.
+          terminationDate: terminationDate ?? (deliveryDate ? datePlusDays(deliveryDate, 14) : ""),
+          confirmedArrears: confirmedArrears === true })
         : null;
       return {
         calendarStatus: calendarView.calendarStatus, event, title: documentTitles[event.action], property: property.address,
         rentCents: property.monthlyRentCents, draft, dashboardUrl: link.href,
-        nextStep: event.action === "n4" ? "Review the rent ledger and complete the N4 worksheet in Turnover."
+        missing: draft ? [] : [
+          ...(!landlord ? ["landlord"] : []), ...(!tenant ? ["tenant"] : []), ...(!postal ? ["postal"] : []),
+          ...(event.action === "new-lease" && !rentDay ? ["rentDay"] : []),
+          ...(event.action === "n4" ? [...(!periodStart ? ["periodStart"] : []), ...(!periodEnd ? ["periodEnd"] : []), ...(paidCad === undefined ? ["paidCad"] : []),
+            ...(!deliveryDate ? ["deliveryDate"] : []), ...(confirmedArrears !== true ? ["confirmedArrears"] : [])] : []),
+        ],
+        nextStep: event.action === "n4" ? draft ? "Check the worksheet against the rent ledger, then transfer it to the official Form N4."
+          : "Ask for the rent period, amount paid and hand delivery date, and have the landlord confirm the overdue balance."
           : draft ? "Review the draft in Turnover before using it." : "Open Turnover to enter the parties, postal code and any lease details.",
       };
     },

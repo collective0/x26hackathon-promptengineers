@@ -1,4 +1,4 @@
-import { discoveryQuery, marketNames, markets, type DiscoveryQuery, type DiscoveryResult, type RentalListing } from "../../contracts/discovery.ts";
+import { discoveryQuery, marketNames, markets, type DiscoveryQuery, type DiscoveryResult, type RentalListing, type SavedLeadEvaluation } from "../../contracts/discovery.ts";
 import type { PortfolioProperty } from "../../contracts/portfolio.ts";
 import { ValidationError } from "../planning/budget-plan.ts";
 import type { VoiceAnswer } from "../voice/property-question.ts";
@@ -79,6 +79,45 @@ export async function findRentalMarket(input: unknown): Promise<DiscoveryResult>
     listingStatus: key ? provider ? "live" : "unavailable" : "source-links", links, listings };
 }
 
+/**
+ * Compares saved properties in one city with the Statistics Canada asking rent
+ * for their own unit size. Uses one benchmark request per distinct size.
+ */
+export async function evaluateSavedLeads(
+  properties: PortfolioProperty[], city: DiscoveryQuery["city"], maintenancePct = 5,
+  known?: { bedrooms: number; housing: DiscoveryQuery["housing"]; benchmark: DiscoveryResult["benchmark"] },
+): Promise<SavedLeadEvaluation[]> {
+  const local = properties.filter((property) => normalize(property.city) === normalize(city));
+  const benchmarks = new Map<number, Promise<DiscoveryResult["benchmark"]>>();
+  if (known && known.housing === "apartment") benchmarks.set(known.bedrooms, Promise.resolve(known.benchmark));
+  const benchmarkFor = (bedrooms: number) => {
+    const size = Math.min(bedrooms, 3);
+    if (!benchmarks.has(size)) {
+      benchmarks.set(size, lookupRent({ city, bedrooms: size, housing: "apartment", strategy: "both", maintenancePct }).catch(() => null));
+    }
+    return benchmarks.get(size)!;
+  };
+  const rows = await Promise.all(local.map(async (property): Promise<SavedLeadEvaluation> => {
+    const benchmark = await benchmarkFor(property.bedrooms);
+    const marketRentCents = benchmark?.monthlyCents ?? null;
+    const recorded = property.monthlyMaintenanceCents > 0;
+    const maintenance = recorded ? property.monthlyMaintenanceCents
+      : marketRentCents === null ? null : Math.round(marketRentCents * maintenancePct / 100);
+    return {
+      propertyId: property.id, address: property.address, bedrooms: property.bedrooms, strategy: property.strategy,
+      subletPermission: property.strategy === "buy-to-rent" ? "not-applicable" : property.subletPermission ? "verified" : "unverified",
+      marketRentCents, benchmarkQuarter: benchmark?.quarter ?? null,
+      monthlyPaymentCents: property.monthlyPaymentCents,
+      monthlyMaintenanceCents: maintenance, maintenanceBasis: recorded ? "recorded" : "reserve",
+      monthlyOtherCostCents: property.monthlyOtherCostCents,
+      monthlySpreadCents: marketRentCents === null || maintenance === null ? null
+        : marketRentCents - property.monthlyPaymentCents - maintenance - property.monthlyOtherCostCents,
+      areaQualityIndex: property.area?.index ?? null,
+    };
+  }));
+  return rows.sort((a, b) => (b.monthlySpreadCents ?? -Infinity) - (a.monthlySpreadCents ?? -Infinity));
+}
+
 function normalize(text: string) { return text.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim(); }
 
 export async function answerDiscoveryQuestion(input: string, properties: PortfolioProperty[]): Promise<VoiceAnswer | null> {
@@ -109,11 +148,15 @@ export async function answerDiscoveryQuestion(input: string, properties: Portfol
   const benchmark = results.benchmark && results.monthlyMaintenanceCents !== null
     ? `The ${results.benchmark.quarter} average asking rent in ${city} was ${cad(results.benchmark.monthlyCents)} per month. Set aside about ${cad(results.monthlyMaintenanceCents)} per month using a 5 percent maintenance reserve.`
     : `The public rent benchmark for that unit type in ${city} is unavailable. Enter a rent estimate from comparable listings.`;
+  const leads = await evaluateSavedLeads(properties.filter((property) => strategy === "both" || property.strategy === strategy), city, 5,
+    { bedrooms, housing, benchmark: results.benchmark });
+  const lead = leads.find((item) => item.monthlySpreadCents !== null);
+  const leadText = lead ? ` Of your saved ${leads.length === 1 ? "lead" : `${leads.length} leads`} in ${city}, ${lead.address} has the widest monthly spread: about ${cad(lead.marketRentCents!)} market rent against ${cad(lead.monthlyPaymentCents)} in payments and ${cad(lead.monthlyMaintenanceCents!)} maintenance, leaving ${cad(lead.monthlySpreadCents!)}.` : "";
   const listing = results.listings[0];
   const next = listing
     ? `One current match is ${listing.address}, asking ${cad(listing.askingCents)}${listing.kind === "lease" ? " per month" : ""}. Open the results for costs and sources.`
     : results.listingStatus === "live" ? "This search returned no matching listings."
       : "Open the results for current listing searches and to compare a candidate’s actual price.";
-  return { text: `${benchmark} ${next}${lease ? " Confirm written permission to sublet before entering an agreement." : ""}`,
+  return { text: `${benchmark}${leadText} ${next}${lease ? " Confirm written permission to sublet before entering an agreement." : ""}`,
     dashboardPath: `/dashboard/discover?${params}` };
 }

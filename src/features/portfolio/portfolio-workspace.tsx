@@ -2,7 +2,8 @@
 
 import Link from "next/link";
 import { useMemo, useState, type FormEvent } from "react";
-import { MAX_PROPERTIES, portfolioPropertySchema, upgradeSchema, type PortfolioProperty } from "@/contracts/portfolio";
+import { MAX_PROPERTIES, amenityKeys, portfolioPropertySchema, upgradeSchema, type PortfolioProperty } from "@/contracts/portfolio";
+import { amenityLabels } from "@/lib/planning/amenity-upgrades";
 import type { BudgetPlan, PlanningObjective } from "@/contracts/turnover";
 import { generateBudgetPlan } from "@/lib/planning/budget-plan";
 import { portfolioCatalogue } from "@/lib/planning/portfolio";
@@ -28,6 +29,12 @@ function PropertyForm({ property, onSave, onCancel }: { property?: PortfolioProp
     const fields = new FormData(event.currentTarget);
     const address = String(fields.get("address") ?? "").trim();
     const city = String(fields.get("city") ?? "").trim();
+    const moved = property && (property.address !== address || property.city !== city);
+    const areaText = String(fields.get("areaIndex") ?? "").trim();
+    const areaIndex = Number(areaText);
+    const keptArea = property?.area && property.area.index === areaIndex && !(moved && property.area.source === "openstreetmap") ? property.area : undefined;
+    const area = areaText === "" ? undefined : keptArea ?? { index: areaIndex, source: "user" as const, observedAt: new Date().toISOString() };
+    const condition = String(fields.get("condition") ?? "");
     const parsed = portfolioPropertySchema.safeParse({
       id: property?.id ?? crypto.randomUUID(),
       address,
@@ -42,8 +49,11 @@ function PropertyForm({ property, onSave, onCancel }: { property?: PortfolioProp
       observedAt: new Date().toISOString(),
       coordinates: property?.address === address && property.city === city ? property.coordinates : undefined,
       upgrades: property?.upgrades ?? [],
+      amenities: fields.getAll("amenity").map(String),
+      ...(condition ? { condition } : {}),
+      ...(area ? { area } : {}),
     });
-    if (!parsed.success) { setError("Check the address, city and monthly figures."); return; }
+    if (!parsed.success) { setError("Check the address, city, monthly figures and an area score from 0 to 100."); return; }
     onSave(parsed.data);
   }
   return <form onSubmit={submit} className={`${cardClass} space-y-4`} aria-label={property ? "Edit property" : "Add property"}>
@@ -63,9 +73,43 @@ function PropertyForm({ property, onSave, onCancel }: { property?: PortfolioProp
       <MoneyField name="other" cents={property?.monthlyOtherCostCents}>Other monthly costs</MoneyField>
       <MoneyField name="payment" cents={property?.monthlyPaymentCents}>Monthly mortgage or head lease</MoneyField>
     </div>
+    <fieldset className="rounded-lg border border-slate-300 p-3">
+      <legend className="px-1 font-semibold">Amenities the unit has now</legend>
+      <div className="grid gap-2 sm:grid-cols-3">{amenityKeys.map((key) => <label key={key} className="flex items-center gap-2">
+        <input type="checkbox" name="amenity" value={key} defaultChecked={property?.amenities?.includes(key)} /> {amenityLabels[key]}</label>)}</div>
+      <p className="mt-2 text-sm text-slate-600">Turnover estimates the return on adding each missing amenity.</p>
+    </fieldset>
+    <div className="grid gap-4 sm:grid-cols-2">
+      <label>Condition<select name="condition" className={inputClass} defaultValue={property?.condition ?? ""}>
+        <option value="">Not recorded</option><option value="dated">Dated</option><option value="average">Average</option><option value="updated">Recently updated</option>
+      </select></label>
+      <label>Area quality (0–100)<input name="areaIndex" type="number" min="0" max="100" step="1" className={inputClass} defaultValue={property?.area?.index ?? ""} placeholder="Use Score area" /></label>
+    </div>
     {error && <p role="alert" className="text-red-800">{error}</p>}
     <div className="flex gap-3"><button className={buttonClass}>Save property</button><button type="button" className="underline" onClick={onCancel}>Cancel</button></div>
   </form>;
+}
+
+function AreaScore({ property, onSave }: { property: PortfolioProperty; onSave: (next: PortfolioProperty) => void }) {
+  const [status, setStatus] = useState("");
+  async function score() {
+    setStatus("Counting nearby transit, groceries, schools, parks, pharmacies and cafés…");
+    try {
+      const response = await fetch("/api/area-quality", { method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ address: property.address, city: property.city, ...(property.coordinates ? { coordinates: property.coordinates } : {}) }) });
+      const body = await response.json();
+      if (!body.ok) { setStatus(body.error?.message ?? "The area lookup failed."); return; }
+      onSave({ ...readPortfolio().find((item) => item.id === property.id) ?? property, area: body.data.area, coordinates: property.coordinates ?? body.data.coordinates });
+      setStatus("");
+    } catch { setStatus("The area lookup failed. Check your connection."); }
+  }
+  const counts = property.area?.counts;
+  return <div className="mt-2">
+    <p>Area quality {property.area ? `${property.area.index}/100` : "not scored"}
+      {counts && <span className="text-slate-600"> · {counts.rapidTransit} rail stations, {counts.busStops} bus stops, {counts.groceries} groceries, {counts.schools} schools, {counts.parks} parks, {counts.pharmacies} pharmacies, {counts.cafes} cafés within 800 m (OpenStreetMap)</span>}
+      {" "}<button type="button" className="underline" onClick={score}>Score area</button></p>
+    {status && <p role="status" className="text-slate-700">{status}</p>}
+  </div>;
 }
 
 function UpgradeForm({ property, onSave }: { property: PortfolioProperty; onSave: (next: PortfolioProperty) => void }) {
@@ -133,6 +177,8 @@ export function PortfolioWorkspace({ initialBudget, initialIds, objective }: { i
           <button className="underline" onClick={() => setEditing(property.id)}>Edit property</button>
         </div>
         <p className="mt-3">Rent {money(property.monthlyRentCents)} · Maintenance {money(property.monthlyMaintenanceCents)} · Monthly cash flow {money(property.monthlyRentCents - property.monthlyMaintenanceCents - property.monthlyOtherCostCents - property.monthlyPaymentCents)}</p>
+        <AreaScore property={property} onSave={save} />
+        <p className="mt-1 text-slate-700">{property.amenities ? `Amenities: ${property.amenities.map((key) => amenityLabels[key]).join(", ") || "none recorded"}` : "Edit the property to record its current amenities and get upgrade estimates."}</p>
         {property.strategy === "lease-to-sublet" && !property.subletPermission && <p>Confirm written permission to include this property in upgrade plans.</p>}
         {property.upgrades.map((upgrade) => <div key={upgrade.id} className="mt-3 border-t border-slate-200 pt-3">
           <strong>{upgrade.title}</strong> · {money(upgrade.materialsCents + upgrade.laborCents + upgrade.otherCostCents)} total · {money(upgrade.laborCents)} labor · {money(upgrade.monthlyBenefitCents)} monthly benefit
@@ -140,7 +186,7 @@ export function PortfolioWorkspace({ initialBudget, initialIds, objective }: { i
         {property.upgrades.length < 10 && <details className="mt-4"><summary className="cursor-pointer font-semibold">Add upgrade quote</summary><UpgradeForm property={property} onSave={save} /></details>}
       </section>)}
     {properties.length > 0 && <section className={`${cardClass} space-y-4`}>
-      <h2 className="text-xl font-semibold">Compare upgrade returns</h2>
+      <h2 className="text-xl font-semibold">Best upgrade for the cash you have left</h2>
       <form className="flex flex-wrap items-end gap-3" onSubmit={(event) => {
         event.preventDefault();
         setSelection({ ids: [], budgetCents: Math.round(Number(budget) * 100) });
@@ -153,8 +199,12 @@ export function PortfolioWorkspace({ initialBudget, initialIds, objective }: { i
         <p className="text-lg font-semibold">{money(plan.unallocatedCents)} left from your budget</p>
         {plan.recommendations.map((item) => <div key={item.id}>
           <h3 className="font-semibold">{item.title} at {item.propertyName}</h3>
-          <p>{money(item.costs.totalCents)} total including {money(item.costs.laborCents)} labor · {item.estimatedAnnualReturnPercent.low}% estimated annual ROI · {money(item.estimatedAnnualNetIncomeIncrease.lowCents)} annual net gain</p>
+          <p>{money(item.costs.totalCents)} total including {money(item.costs.laborCents)} labor · {item.estimatedAnnualReturnPercent.low}% estimated annual ROI · {money(item.estimatedAnnualNetIncomeIncrease.lowCents)} annual net gain · {item.basis === "estimate" ? "estimate" : "your quote"}</p>
+          <p className="text-sm text-slate-600">{item.rationale}</p>
         </div>)}
+        {!!plan.alternatives?.length && <div><h3 className="mt-3 font-semibold">Next best</h3><ul className="list-disc pl-5">{plan.alternatives.map((item) => <li key={item.id}>
+          {item.title} at {item.propertyName}: {money(item.costs.totalCents)} including {money(item.costs.laborCents)} labor · {item.estimatedAnnualReturnPercent.low}% a year · {item.basis === "estimate" ? "estimate" : "your quote"}</li>)}</ul></div>}
+        <p className="text-sm text-slate-600">{plan.limitations.join(" ")}</p>
         <p>{plan.explanation}</p>
       </div>}
     </section>}

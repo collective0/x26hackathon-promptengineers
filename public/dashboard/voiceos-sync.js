@@ -28,14 +28,17 @@ export async function voiceOSWorkspaceRequest(method, payload) {
   return data;
 }
 
-/** @param {object} patch */
-export function syncVoiceOSWorkspace(patch) {
-  if (!connectedHere()) return;
+/** @param {object} patch @param {{ quiet?: boolean }} [options] */
+export function syncVoiceOSWorkspace(patch, { quiet = false } = {}) {
+  if (!quiet && !connectedHere()) return;
   pendingSync = pendingSync.then(async () => {
     try {
       const data = await voiceOSWorkspaceRequest("PUT", patch);
+      setVoiceOSConnection(true);
       window.dispatchEvent(new CustomEvent(workspaceChangeEvent, { detail: { updatedAt: data.updatedAt } }));
     } catch (error) {
+      // A quiet sync from a browser that was never paired has nothing to report.
+      if (quiet && !connectedHere()) return;
       const message = error instanceof Error ? error.message : "VoiceOS workspace sync failed.";
       window.dispatchEvent(new CustomEvent(workspaceChangeEvent, { detail: { error: message } }));
     }

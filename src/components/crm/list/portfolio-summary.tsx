@@ -28,7 +28,7 @@ export function PortfolioSummary({ properties, source }: Props) {
   return (
     <section aria-labelledby="portfolio-summary-heading" className="border-b border-line bg-mist">
       <div className="wrap py-[clamp(40px,5.5vw,72px)]">
-        <div className="flex flex-col gap-6 md:flex-row md:items-end md:justify-between">
+        <div className="flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between">
           <div>
             <p className="eyebrow">
               <Building2 strokeWidth={1.8} aria-hidden />
@@ -41,7 +41,7 @@ export function PortfolioSummary({ properties, source }: Props) {
               What you own today, <b className="font-medium">in four numbers.</b>
             </h2>
           </div>
-          <Link href="/crm/planner" transitionTypes={["nav-forward"]} className="link-arrow self-start md:self-auto">
+          <Link href="/crm/planner" transitionTypes={["nav-forward"]} className="link-arrow self-start lg:self-auto">
             Plan a renovation budget
             <span className="btn btn-orb">
               <ArrowUpRight strokeWidth={1.8} aria-hidden />

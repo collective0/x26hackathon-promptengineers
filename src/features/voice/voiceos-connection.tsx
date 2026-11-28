@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { readPortfolio } from "@/features/portfolio/portfolio-storage";
+import { readSavedPortfolioText } from "../../../public/dashboard/portfolio-store.js";
 import { voiceOSCalendarSnapshot } from "../../../public/dashboard/calendar-store.js";
 import { setVoiceOSConnection, voiceOSWorkspaceRequest, workspaceChangeEvent } from "../../../public/dashboard/voiceos-sync.js";
 
@@ -39,14 +40,17 @@ export function VoiceOSConnection() {
   async function change(method: "POST" | "PUT" | "DELETE") {
     setBusy(true); setError(""); setMessage("");
     try {
-      const snapshot = method === "DELETE" ? undefined : { portfolio: readPortfolio(), calendar: voiceOSCalendarSnapshot() };
-      if (method === "PUT" && snapshot && !snapshot.calendar.events.length && !snapshot.calendar.sourceUrl) {
-        // An empty calendar on this page might have been connected in another tab.
-        await voiceOSWorkspaceRequest(method, { portfolio: snapshot.portfolio });
-      } else {
-        const result = await voiceOSWorkspaceRequest(method, snapshot);
-        if (method === "POST") setCredentials({ url: result.url, token: result.token });
+      const calendar = voiceOSCalendarSnapshot();
+      const snapshot = method === "DELETE" ? undefined : {
+        portfolio: method === "POST" || readSavedPortfolioText() !== null ? readPortfolio() : undefined,
+        calendar: method === "POST" || calendar.events.length || calendar.sourceUrl ? calendar : undefined,
+      };
+      if (method === "PUT" && !snapshot?.portfolio && !snapshot?.calendar) {
+        setMessage("There are no saved edits in this browser to sync.");
+        return;
       }
+      const result = await voiceOSWorkspaceRequest(method, snapshot);
+      if (method === "POST") setCredentials({ url: result.url, token: result.token });
       if (method === "DELETE") setCredentials(null);
       setVoiceOSConnection(method !== "DELETE");
       setStatus(await voiceOSWorkspaceRequest("GET"));

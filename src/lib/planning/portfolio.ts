@@ -4,6 +4,7 @@ import type { UpgradeOption } from "../fixtures/properties.ts";
 import { ValidationError } from "./budget-plan.ts";
 import { amenityUpgradeEstimates } from "./amenity-upgrades.ts";
 import { describeArea } from "../area/quality.ts";
+import { torontoListingSource } from "../../../public/dashboard/toronto-listings.js";
 
 const point = (cents: number) => ({ lowCents: cents, highCents: cents });
 
@@ -27,7 +28,7 @@ export function portfolioCatalogue(entries: PortfolioProperty[]) {
       estimatedMonthlyOperatingCosts: point(operating),
       estimatedMonthlyFinancingOrLeaseCost: point(entry.monthlyPaymentCents),
       estimatedMonthlyCashFlow: point(entry.monthlyRentCents - operating - entry.monthlyPaymentCents),
-      sources: [{ label: "Your saved property figures", kind: "user-provided", url: null, observedAt: entry.observedAt }],
+      sources: [torontoListingSource(entry) ?? { label: "Your saved property figures", kind: "user-provided", url: null, observedAt: entry.observedAt }],
       assumptions: [
         "Monthly costs include the amounts you entered for maintenance, other expenses and financing or head lease.",
         ...(entry.area ? [describeArea(entry.area)] : []),

@@ -1,23 +1,35 @@
 import { syncVoiceOSWorkspace } from "./voiceos-sync.js";
 import { readCalendarEvents, voiceOSCalendarSnapshot } from "./calendar-store.js";
+import { torontoPortfolioText } from "./toronto-listings.js";
 
 export const portfolioKey = "turnover:properties:1";
+export const legacyWorkspaceKey = "turnover-workspace-v2";
 export const portfolioChangeEvent = "turnover-properties-change";
 export const portfolioLimit = 20;
 export const maximumMoneyCents = 100_000_000;
 
-export function readPortfolioText() {
+export function readSavedPortfolioText() {
   try {
-    return window.localStorage.getItem(portfolioKey) ?? "[]";
+    return window.localStorage.getItem(portfolioKey);
   } catch {
-    return "[]";
+    return null;
   }
 }
 
-/** @returns {import("../../src/contracts/portfolio.ts").PortfolioProperty[]} */
-export function readPortfolioRecords() {
+export function readPortfolioText() {
+  const saved = readSavedPortfolioText();
+  if (saved !== null) return saved;
   try {
-    const records = JSON.parse(readPortfolioText());
+    const legacy = JSON.parse(window.localStorage.getItem(legacyWorkspaceKey) ?? "null");
+    if (legacy?.mapPins?.length) return "[]";
+  } catch { /* The public listings also work with storage disabled. */ }
+  return torontoPortfolioText;
+}
+
+/** @param {string} [raw] @returns {import("../../src/contracts/portfolio.ts").PortfolioProperty[]} */
+export function readPortfolioRecords(raw = readPortfolioText()) {
+  try {
+    const records = JSON.parse(raw);
     return Array.isArray(records) ? records : [];
   } catch {
     return [];
@@ -43,7 +55,7 @@ let lastAutoSync = 0;
  */
 export function autoSyncVoiceOS() {
   if (Date.now() - lastAutoSync < autoSyncIntervalMs) return;
-  const portfolio = readPortfolioRecords();
+  const portfolio = readPortfolioRecords(readSavedPortfolioText() ?? "[]");
   if (!portfolio.length) return;
   lastAutoSync = Date.now();
   syncVoiceOSWorkspace({ portfolio, ...(readCalendarEvents().length ? { calendar: voiceOSCalendarSnapshot() } : {}) }, { quiet: true });

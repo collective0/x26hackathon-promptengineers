@@ -6,6 +6,8 @@ import { POST as voice } from "../src/app/api/voice/route.ts";
 import { findRentalMarket } from "../src/lib/discovery/rentals.ts";
 import { migrateCrmProperties, propertyFromForm, replaceProperty } from "../public/dashboard/crm-properties.js";
 import { portfolioSchema } from "../src/contracts/portfolio.ts";
+import { autoSyncVoiceOS, legacyWorkspaceKey, portfolioKey, readPortfolioRecords } from "../public/dashboard/portfolio-store.js";
+import { torontoListingSource } from "../public/dashboard/toronto-listings.js";
 
 const today = "2026-11-28";
 const property = {
@@ -15,6 +17,33 @@ const property = {
   upgrades: [{ id: "79b5978c-f8d6-42f6-8630-5366ef0d96fb", title: "Door sealing",
     materialsCents: 18000, laborCents: 42000, otherCostCents: 4000, monthlyBenefitCents: 3200 }],
 };
+
+test("the public Toronto listings fill a new browser and keep saved portfolios and VoiceOS sync separate", async (t) => {
+  const items = new Map();
+  const fetchMock = t.mock.method(globalThis, "fetch", async () => {
+    throw new Error("An unopened portfolio should not sync.");
+  });
+  globalThis.window = { localStorage: { getItem: (key) => items.get(key) ?? null } };
+  t.after(() => { delete globalThis.window; });
+
+  const starters = portfolioSchema.parse(readPortfolioRecords());
+  assert.equal(starters.length, 10);
+  assert.ok(starters.every((entry) => entry.city === "Toronto" && torontoListingSource(entry)?.kind === "listing"
+    && entry.strategy === "lease-to-sublet" && !entry.subletPermission && !entry.upgrades.length));
+  assert.equal(starters.find(({ address }) => address === "10 San Romanoway")?.monthlyRentCents, 239500);
+  assert.equal(torontoListingSource({ ...starters[0], monthlyRentCents: 299900 }), null);
+  autoSyncVoiceOS();
+  await Promise.resolve();
+  assert.equal(fetchMock.mock.callCount(), 0);
+
+  items.set(portfolioKey, JSON.stringify([property]));
+  assert.deepEqual(readPortfolioRecords(), [property]);
+  items.set(portfolioKey, "[]");
+  assert.deepEqual(readPortfolioRecords(), []);
+  items.delete(portfolioKey);
+  items.set(legacyWorkspaceKey, JSON.stringify({ mapPins: [{ address: "180 Example Street, London" }] }));
+  assert.deepEqual(readPortfolioRecords(), []);
+});
 
 test("the same voice request uses the saved addresses, labor and budget without leaking figures in the plan URL", async () => {
   const request = new Request("http://localhost/api/voice", { method: "POST", headers: { "Content-Type": "application/json" },

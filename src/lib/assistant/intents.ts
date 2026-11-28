@@ -1,0 +1,182 @@
+import type { Property } from "@/contracts/property";
+import { PROPERTIES } from "@/lib/data/properties";
+import { DEFAULT_ASSUMPTIONS, planBudget } from "@/lib/finance";
+import { cad, cadRange, yearsRange } from "@/lib/format";
+
+/**
+ * Local stand-in for the VoiceOS agent.
+ *
+ * It turns a typed or dictated sentence into a reply plus a URL to open. The
+ * URLs are the contract: every action the assistant can take is a deep link,
+ * so a VoiceOS tool (or any other client) can trigger the same views by
+ * opening the same address.
+ *
+ *   /crm/planner?budget=10000&goal=roi     budget plan
+ *   /crm/planner?budget=10000&save=1       save the current scenario
+ *   /crm/compare?ids=a,b,c                 side-by-side comparison
+ *   /crm/<slug>?focus=missing#cash-flow    expenses missing from an estimate
+ *   /crm/<slug>?track=1#rent               track comparable listings
+ *   /crm?view=opportunities                browse
+ */
+
+export type AssistantContext = {
+  pathname: string;
+  search: string;
+  compareIds: string[];
+};
+
+export type AssistantReply = {
+  text: string;
+  /** Address to open as the action for this request. */
+  href?: string;
+  /** Label for the follow-up link shown under the reply. */
+  hrefLabel?: string;
+  /** Side effect the caller should apply (kept out of this pure function). */
+  effect?: { kind: "track"; propertyId: string };
+};
+
+export const SUGGESTIONS = [
+  "I have $10,000. Which of my properties should I improve?",
+  "Compare these three properties.",
+  "Show expenses missing from this estimate.",
+  "Save this renovation scenario.",
+  "Track comparable listings near my duplex.",
+];
+
+const KEYWORDS: Record<string, string[]> = {
+  "annex-duplex": ["annex", "duplex"],
+  "leslieville-semi": ["leslieville", "semi"],
+  "junction-triplex": ["junction", "triplex"],
+  "danforth-detached": ["danforth"],
+  "liberty-condo": ["liberty", "condo"],
+  "eglinton-townhouse": ["eglinton", "townhouse", "town house"],
+  "scarborough-bungalow": ["scarborough", "bungalow"],
+  "kensington-mixed": ["kensington", "storefront"],
+  "church-wellesley-sublet": ["church", "wellesley"],
+  "harbord-house-sublet": ["harbord"],
+};
+
+function mentioned(text: string): Property[] {
+  return PROPERTIES.filter((p) => (KEYWORDS[p.id] ?? []).some((k) => text.includes(k)));
+}
+
+function currentProperty(ctx: AssistantContext): Property | undefined {
+  const m = ctx.pathname.match(/^\/crm\/([^/]+)$/);
+  return m ? PROPERTIES.find((p) => p.slug === m[1]) : undefined;
+}
+
+/** "$10,000", "10k", "ten thousand" (digits only), "25 grand". */
+export function parseAmount(text: string): number | undefined {
+  const m = text.match(/\$?\s*(\d{1,3}(?:[,\s]\d{3})+|\d+(?:\.\d+)?)\s*(k\b|thousand|grand)?/i);
+  if (!m) return undefined;
+  let n = Number(m[1].replace(/[,\s]/g, ""));
+  if (!Number.isFinite(n)) return undefined;
+  if (m[2]) n *= 1000;
+  return n >= 500 ? Math.min(Math.round(n), 250000) : undefined;
+}
+
+const list = (names: string[]) =>
+  names.length <= 1 ? (names[0] ?? "") : `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`;
+
+export function interpret(input: string, ctx: AssistantContext): AssistantReply {
+  const text = input.toLowerCase().trim();
+  if (!text) return { text: "Ask me about a budget, a comparison, or what an estimate is missing." };
+
+  const named = mentioned(text);
+  const here = currentProperty(ctx);
+
+  // Save the scenario on screen.
+  if (/\bsave\b/.test(text) && /(scenario|plan|renovation|this)/.test(text)) {
+    const params = new URLSearchParams(ctx.pathname === "/crm/planner" ? ctx.search : "");
+    if (!params.get("budget")) params.set("budget", "10000");
+    params.set("save", "1");
+    return {
+      text: "Saved. You will find it under Saved scenarios in the planner.",
+      href: `/crm/planner?${params.toString()}`,
+      hrefLabel: "Open the planner",
+    };
+  }
+
+  // Budget question.
+  const amount = parseAmount(text);
+  if (amount && /(improve|invest|budget|upgrade|renovat|spend|put|have|best use)/.test(text)) {
+    const plan = planBudget(PROPERTIES, amount, "roi", DEFAULT_ASSUMPTIONS);
+    const href = `/crm/planner?budget=${amount}&goal=roi`;
+    if (!plan.selected.length) {
+      return {
+        text: `Nothing in your portfolio fits ${cad(amount)} at the high end of its cost range. I have opened the planner so you can see how close each option is.`,
+        href,
+        hrefLabel: "Open the planner",
+      };
+    }
+    const picks = plan.selected.map((i) => `${i.upgrade.title.toLowerCase()} at ${i.property.nickname}`);
+    return {
+      text: `With ${cad(amount)}, the strongest estimated return is ${list(picks)}: about ${cadRange(plan.totals.cost, 100)} all-in, ${cadRange(plan.totals.annualUplift, 10)} more cash flow a year, payback in ${yearsRange(plan.totals.paybackYears)}. I have opened the full plan.`,
+      href,
+      hrefLabel: "Open the planner",
+    };
+  }
+
+  // Compare.
+  if (/compar|side by side|versus|\bvs\b/.test(text) && !/comparable/.test(text)) {
+    const chosen = named.length >= 2 ? named : ctx.compareIds.length >= 2 ? PROPERTIES.filter((p) => ctx.compareIds.includes(p.id)) : PROPERTIES.filter((p) => p.status === "owned");
+    const picked = chosen.slice(0, 3);
+    return {
+      text: `Comparing ${list(picked.map((p) => p.nickname))} side by side.`,
+      href: `/crm/compare?ids=${picked.map((p) => p.id).join(",")}`,
+      hrefLabel: "Open the comparison",
+    };
+  }
+
+  // Track comparable listings.
+  if (/(track|watch|follow|monitor)/.test(text) && /(comparable|comps|listing)/.test(text)) {
+    const p = named[0] ?? here ?? PROPERTIES.find((x) => x.status === "owned");
+    if (p) {
+      return {
+        text: `Tracking ${p.rent.comparables.length} comparable listings near ${p.nickname}. On sample data the list is fixed; it will update once the listings feed is connected.`,
+        href: `/crm/${p.slug}?track=1#rent`,
+        hrefLabel: "See the comparables",
+        effect: { kind: "track", propertyId: p.id },
+      };
+    }
+  }
+
+  // Missing expenses.
+  if (/(missing|left out|not included|forgot)/.test(text) || (/expense/.test(text) && /estimate/.test(text))) {
+    const p = named[0] ?? here ?? PROPERTIES.find((x) => x.status === "owned");
+    if (p) {
+      const items = p.missingExpenses;
+      return {
+        text: items.length
+          ? `The estimate for ${p.nickname} has no figure yet for: ${list(items.map((i) => i.toLowerCase()))}. I have highlighted them on the cash-flow statement.`
+          : `Nothing is flagged as missing from the estimate for ${p.nickname}.`,
+        href: `/crm/${p.slug}?focus=missing#cash-flow`,
+        hrefLabel: "Open the cash-flow statement",
+      };
+    }
+  }
+
+  // Open a named property.
+  if (named.length === 1) {
+    const p = named[0];
+    return { text: `Opening ${p.nickname}.`, href: `/crm/${p.slug}`, hrefLabel: "Open the property" };
+  }
+
+  if (/(sublet|sublease|head.?lease)/.test(text)) {
+    return {
+      text: "Here are the lease-and-sublet opportunities. Each one shows whether the owner's written consent has been verified.",
+      href: "/crm?strategy=lease-sublet",
+      hrefLabel: "Open the list",
+    };
+  }
+  if (/(portfolio|my properties|what i own)/.test(text)) {
+    return { text: "Here is your portfolio.", href: "/crm?view=portfolio", hrefLabel: "Open my portfolio" };
+  }
+  if (/(opportunit|browse|listings|properties|find|discover)/.test(text)) {
+    return { text: "Here are the opportunities in the sample dataset.", href: "/crm?view=opportunities", hrefLabel: "Open the list" };
+  }
+
+  return {
+    text: "I can plan a budget across your portfolio, compare properties, show what an estimate is missing, save a scenario, or track comparable listings. Try one of the examples below.",
+  };
+}

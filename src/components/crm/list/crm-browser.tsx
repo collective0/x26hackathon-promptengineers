@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useOptimistic, useRef, useState, useTransition, type ReactNode } from "react";
-import { useRouter, useSearchParams } from "next/navigation";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { LayoutGrid, RotateCcw } from "lucide-react";
 import type { Property } from "@/contracts/property";
 import { Reveal, Words } from "@/components/ui/reveal";
@@ -11,6 +11,7 @@ import { CompareTray } from "./compare-tray";
 import { FilterBar } from "./filter-bar";
 import { ResultsGrid } from "./results-grid";
 import {
+  CRM_PATH,
   DEFAULT_FILTERS,
   cashFlowMidpoints,
   filtersToHref,
@@ -47,13 +48,23 @@ type Props = {
  */
 export function CrmBrowser({ properties, neighbourhoods, sourceNote }: Props) {
   const router = useRouter();
+  const pathname = usePathname();
   const searchParams = useSearchParams();
   const mounted = useMounted();
   const saved = useSaved();
   const compare = useCompare();
 
+  // After a navigation away, Next keeps this page mounted but hidden so that
+  // coming back is instant, and the URL hooks then describe the page that
+  // replaced it. The query string is therefore only followed while this page is
+  // the one on screen; otherwise the list would quietly re-filter itself to
+  // another page's URL behind the scenes.
+  const liveQuery = searchParams.toString();
+  const [query, setQuery] = useState(liveQuery);
+  if (pathname === CRM_PATH && query !== liveQuery) setQuery(liveQuery);
+
   // `settled` is what the URL says now; `pending` runs ahead of it while a navigation is in flight.
-  const settled = useMemo(() => parseFilters(searchParams, neighbourhoods), [searchParams, neighbourhoods]);
+  const settled = useMemo(() => parseFilters(new URLSearchParams(query), neighbourhoods), [query, neighbourhoods]);
   const [pending, setPending] = useOptimistic(settled);
   const [, startTransition] = useTransition();
 
@@ -87,7 +98,7 @@ export function CrmBrowser({ properties, neighbourhoods, sourceNote }: Props) {
     if (sameFilters(next, pending)) return;
     startTransition(() => {
       setPending(next);
-      router.replace(filtersToHref(next, searchParams), { scroll: false });
+      router.replace(filtersToHref(next, query), { scroll: false });
     });
   };
 
@@ -196,6 +207,7 @@ export function CrmBrowser({ properties, neighbourhoods, sourceNote }: Props) {
           <div className="mt-10">
             <ResultsGrid
               properties={results}
+              listKey={`${filters.view}|${filters.strategy}|${filters.neighbourhood}|${filters.sort}`}
               total={properties.length}
               loading={savedLoading}
               emptyReason={filters.view === "saved" && counts.saved === 0 ? "saved" : "filters"}

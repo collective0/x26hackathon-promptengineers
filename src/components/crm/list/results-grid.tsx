@@ -1,18 +1,23 @@
 "use client";
 
-import { AnimatePresence, motion } from "motion/react";
+import { motion } from "motion/react";
 import { Check, Heart, RotateCcw, SearchX, ShieldAlert, ShieldCheck } from "lucide-react";
 import type { PipelineStatus, Property } from "@/contracts/property";
 import { PropertyCard } from "@/components/ui/property-card";
 import { EASE_OUT } from "@/components/ui/reveal";
 import { STATUS_LABEL } from "@/lib/format";
 import { MAX_COMPARE } from "@/lib/store";
-import { usePrefersReducedMotion } from "@/lib/use-mounted";
+import { useMounted, usePrefersReducedMotion } from "@/lib/use-mounted";
 import { CardGridSkeleton, GRID_CLASS } from "./list-skeleton";
 
 type Props = {
   /** The filtered, sorted list to show. */
   properties: Property[];
+  /**
+   * Changes whenever the view, strategy, neighbourhood or sort changes. The list
+   * is rebuilt on each change, so the new set of cards arrives together.
+   */
+  listKey: string;
   /** Size of the whole dataset, for the empty message. */
   total: number;
   /** True while the saved list cannot be known yet (before the browser store is read). */
@@ -27,6 +32,7 @@ type Props = {
 /** The results: property cards with a compare toggle, or a clear reason why there are none. */
 export function ResultsGrid({
   properties,
+  listKey,
   total,
   loading,
   emptyReason,
@@ -34,6 +40,7 @@ export function ResultsGrid({
   onToggleCompare,
   onReset,
 }: Props) {
+  const mounted = useMounted();
   const reduce = usePrefersReducedMotion();
 
   if (loading) return <CardGridSkeleton cards={3} />;
@@ -41,36 +48,42 @@ export function ResultsGrid({
 
   const compareFull = compareIds.length >= MAX_COMPARE;
 
+  // Cards that are part of the page as it loads are shown as they are. Cards
+  // brought in later, by a filter or a search, fade up one after another.
+  // Removed cards simply leave: nothing lingers in the page while an exit
+  // animation runs, which keeps the grid correct when Next hides and restores
+  // this page around a visit to another one.
+  const enter = !mounted ? false : reduce ? { opacity: 0 } : { opacity: 0, y: 18 };
+  const shown = reduce ? { opacity: 1 } : { opacity: 1, y: 0 };
+
   return (
-    <ul className={`relative ${GRID_CLASS}`}>
-      <AnimatePresence initial={false} mode="popLayout">
-        {properties.map((p) => (
-          <motion.li
-            key={p.id}
-            layout={reduce ? false : "position"}
-            initial={reduce ? { opacity: 0 } : { opacity: 0, y: 18 }}
-            animate={reduce ? { opacity: 1 } : { opacity: 1, y: 0 }}
-            exit={{ opacity: 0, transition: { duration: 0.25, ease: EASE_OUT } }}
-            transition={{ duration: reduce ? 0.2 : 0.7, ease: EASE_OUT }}
-            className="flex min-w-0 flex-col"
-          >
-            <PropertyCard property={p} className="flex-1" />
-            <div className="mt-4 flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
-              <CompareToggle
-                nickname={p.nickname}
-                selected={compareIds.includes(p.id)}
-                full={compareFull}
-                onToggle={() => onToggleCompare(p.id)}
-              />
-              {p.strategy === "lease-sublet" ? (
-                <ConsentTag verified={p.headLease?.permission === "verified"} />
-              ) : (
-                <StatusNote status={p.status} />
-              )}
-            </div>
-          </motion.li>
-        ))}
-      </AnimatePresence>
+    <ul key={listKey} className={GRID_CLASS}>
+      {properties.map((p, i) => (
+        <motion.li
+          key={p.id}
+          initial={enter}
+          animate={shown}
+          transition={
+            reduce ? { duration: 0.2 } : { duration: 0.7, ease: EASE_OUT, delay: mounted ? Math.min(i, 8) * 0.045 : 0 }
+          }
+          className="flex min-w-0 flex-col"
+        >
+          <PropertyCard property={p} className="flex-1" />
+          <div className="mt-4 flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+            <CompareToggle
+              nickname={p.nickname}
+              selected={compareIds.includes(p.id)}
+              full={compareFull}
+              onToggle={() => onToggleCompare(p.id)}
+            />
+            {p.strategy === "lease-sublet" ? (
+              <ConsentTag verified={p.headLease?.permission === "verified"} />
+            ) : (
+              <StatusNote status={p.status} />
+            )}
+          </div>
+        </motion.li>
+      ))}
     </ul>
   );
 }

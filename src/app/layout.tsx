@@ -37,7 +37,7 @@ export const viewport: Viewport = {
  * page other than the home page, the intro overlay is hidden straight away so
  * it never flashes. See src/components/home/intro.tsx.
  */
-const introScript = `(function(){try{if(sessionStorage.getItem("turnover:intro")||location.pathname!=="/"||matchMedia("(prefers-reduced-motion: reduce)").matches)document.documentElement.setAttribute("data-intro","skip")}catch(e){}})()`;
+const introScript = `(function(){try{if(sessionStorage.getItem("turnover:intro")||location.pathname!=="/")document.documentElement.setAttribute("data-intro","skip")}catch(e){}})()`;
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (

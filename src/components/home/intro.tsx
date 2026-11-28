@@ -41,13 +41,24 @@ function shouldPlay() {
   try {
     if (sessionStorage.getItem(INTRO_SESSION_KEY)) return false;
   } catch {
+    // Storage blocked: still play it, so the brand moment is never lost.
+    return true;
+  }
+  return true;
+}
+
+/** Windows commonly reports this (animations off, battery saver). */
+function prefersReduced() {
+  try {
+    return window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  } catch {
     return false;
   }
-  return !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 }
 
 export function Intro() {
   const play = useSyncExternalStore(subscribe, shouldPlay, () => true);
+  const reduced = useSyncExternalStore(subscribe, prefersReduced, () => false);
   const [stage, setStage] = useState<Stage>("draw");
   const [target, setTarget] = useState({ x: 0, y: -260, scale: 0.27 });
   const stageRef = useRef<Stage>("draw");
@@ -81,8 +92,8 @@ export function Intro() {
     stageRef.current = "exit";
     setStage("exit");
     introStore.set("reveal");
-    window.setTimeout(finish, EXIT_MS);
-  }, [finish]);
+    window.setTimeout(finish, reduced ? 520 : EXIT_MS);
+  }, [finish, reduced]);
 
   useLayoutEffect(() => {
     if (!play) {
@@ -91,13 +102,16 @@ export function Intro() {
     }
     if (stageRef.current !== "draw") return;
     introStore.set("intro");
-    const toLockup = window.setTimeout(() => {
-      if (stageRef.current === "draw") {
-        stageRef.current = "lockup";
-        setStage("lockup");
-      }
-    }, LOCKUP_AT);
-    const toExit = window.setTimeout(beginExit, EXIT_AT);
+    const toLockup = window.setTimeout(
+      () => {
+        if (stageRef.current === "draw") {
+          stageRef.current = "lockup";
+          setStage("lockup");
+        }
+      },
+      reduced ? 60 : LOCKUP_AT,
+    );
+    const toExit = window.setTimeout(beginExit, reduced ? 1500 : EXIT_AT);
     const skip = () => beginExit();
     window.addEventListener("pointerdown", skip);
     window.addEventListener("keydown", skip);
@@ -107,7 +121,7 @@ export function Intro() {
       window.removeEventListener("pointerdown", skip);
       window.removeEventListener("keydown", skip);
     };
-  }, [play, beginExit]);
+  }, [play, beginExit, reduced]);
 
   // Hold the page still while the overlay is up.
   useEffect(() => {
@@ -120,7 +134,7 @@ export function Intro() {
   if (!play || stage === "gone") return null;
 
   const leaving = stage === "exit";
-  const locked = stage !== "draw";
+  const locked = reduced || stage !== "draw";
 
   return (
     <div data-intro-overlay aria-hidden className="fixed inset-0 z-[90] grid place-items-center">
@@ -144,8 +158,10 @@ export function Intro() {
           ref={markRef}
           style={{ width: SIZE, height: SIZE }}
           initial={false}
-          animate={leaving ? { x: target.x, y: target.y, scale: target.scale } : { x: 0, y: 0, scale: 1 }}
-          transition={{ duration: 0.88, ease: EASE_IN_OUT }}
+          animate={
+            leaving && !reduced ? { x: target.x, y: target.y, scale: target.scale } : { x: 0, y: 0, scale: 1 }
+          }
+          transition={{ duration: reduced ? 0.4 : 0.88, ease: EASE_IN_OUT }}
         >
           <svg viewBox="0 0 64 64" width={SIZE} height={SIZE} fill="none" className="overflow-visible">
             <defs>

@@ -46,7 +46,7 @@ export function SiteHeader() {
   const light = scrolled || menuOpen;
   const ink = light ? "text-ink" : "text-white";
   const navLink =
-    "label relative py-2 text-[0.8125rem] font-medium after:absolute after:inset-x-0 after:-bottom-0.5 after:h-px after:origin-left after:scale-x-0 after:bg-current after:transition-transform after:duration-700 after:ease-out-soft hover:after:scale-x-100";
+    "label relative whitespace-nowrap py-2 text-[0.8125rem] font-medium after:absolute after:inset-x-0 after:-bottom-0.5 after:h-px after:origin-left after:scale-x-0 after:bg-current after:transition-transform after:duration-700 after:ease-out-soft hover:after:scale-x-100";
 
   return (
     <motion.header
@@ -101,7 +101,7 @@ export function SiteHeader() {
             <Wordmark />
           </Link>
 
-          <nav aria-label="Main" className="hidden items-center gap-9 lg:flex">
+          <nav aria-label="Main" className="hidden items-center gap-7 lg:flex xl:gap-9">
             {NAV.map((n) => (
               <Link key={n.href} href={n.href} className={navLink}>
                 {n.label}
@@ -110,10 +110,10 @@ export function SiteHeader() {
           </nav>
 
           <div className="flex items-center gap-3 sm:gap-4">
-            <span className={`label hidden text-[0.72rem] lg:block ${light ? "text-mute" : "text-white/70"}`}>
+            <span className={`label hidden whitespace-nowrap text-[0.72rem] xl:block ${light ? "text-mute" : "text-white/70"}`}>
               Terminal X26 Hackathon
             </span>
-            <span aria-hidden className="hidden h-6 w-px bg-current opacity-30 lg:block" />
+            <span aria-hidden className="hidden h-6 w-px bg-current opacity-30 xl:block" />
             <Link
               href={crmHref()}
               {...(crmIsExternal ? { target: "_blank", rel: "noreferrer" } : {})}
@@ -122,7 +122,7 @@ export function SiteHeader() {
               <span className={`grid h-9 w-9 place-items-center rounded-full transition-colors duration-500 ${light ? "bg-ink/[0.07] group-hover:bg-ink/[0.14]" : "bg-white/15 group-hover:bg-white/25"}`}>
                 <LayoutGrid className="h-4 w-4" strokeWidth={1.8} />
               </span>
-              <span className="label text-[0.8125rem]">Open CRM</span>
+              <span className="label whitespace-nowrap text-[0.8125rem]">Open CRM</span>
             </Link>
             <button
               type="button"

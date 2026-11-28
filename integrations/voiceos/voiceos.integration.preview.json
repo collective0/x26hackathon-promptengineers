@@ -1,0 +1,8 @@
+{
+  "schemaVersion": 1,
+  "description": "Fictional demonstration inputs. Verification requires the Turnover backend to be running.",
+  "tools": {
+    "list_properties": { "args": {}, "expectedGlanceBlocks": 2 },
+    "plan_improvements": { "args": { "budgetCad": 10000 }, "expectedGlanceBlocks": 3 }
+  }
+}

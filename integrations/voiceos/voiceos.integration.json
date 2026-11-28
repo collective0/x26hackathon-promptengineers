@@ -1,0 +1,41 @@
+{
+  "schemaVersion": 1,
+  "id": "com.collective0.turnover",
+  "version": "0.1.0",
+  "name": "Turnover",
+  "summary": "Compare a fictional rental portfolio and cost property improvements within a CAD budget.",
+  "publisher": { "id": "collective0", "name": "Turnover team" },
+  "runtime": { "kind": "local-mcp", "command": "node", "args": ["server.mjs"] },
+  "auth": { "kind": "none" },
+  "permissions": [{ "kind": "network", "domains": ["127.0.0.1", "localhost"] }],
+  "preferences": [{
+    "name": "TURNOVER_BASE_URL",
+    "title": "Local Turnover URL",
+    "description": "Start the Turnover web app, then enter its local URL, such as http://127.0.0.1:3000. Only localhost and 127.0.0.1 are supported by this demo.",
+    "type": "text",
+    "default": "http://127.0.0.1:3000"
+  }],
+  "tools": [
+    {
+      "name": "list_properties",
+      "title": "List sample properties",
+      "description": "List Turnover's fictional sample properties with IDs, estimated rent, costs and cash flow. Use before planning when property IDs are unknown. Always identify these as sample data.",
+      "inputSchema": { "type": "object", "properties": {}, "additionalProperties": false }
+    },
+    {
+      "name": "plan_improvements",
+      "title": "Compare improvement plans",
+      "description": "Compare fictional rental upgrades within a CAD budget including labor and materials. For best ROI or return per dollar, select highest-roi. For the largest extra annual income, select annual-income. Omit propertyIds to compare the portfolio. Report the selected property, all-in cost, expected range and leftover budget. The result includes a dashboard link.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "budgetCad": { "type": "number", "minimum": 0.01, "maximum": 1000000, "description": "Available budget in CAD dollars with at most two decimal places, for example 10000." },
+          "propertyIds": { "type": "array", "minItems": 1, "maxItems": 20, "items": { "type": "string" }, "description": "Optional unique property IDs from list_properties. Omit to compare the whole sample portfolio." },
+          "objective": { "type": "string", "enum": ["highest-roi", "annual-income"], "description": "Use highest-roi for the greatest conservative annual return as a percentage of money spent. Use annual-income for the largest conservative annual income gain in CAD. Omitted values use highest-roi." }
+        },
+        "required": ["budgetCad"],
+        "additionalProperties": false
+      }
+    }
+  ]
+}

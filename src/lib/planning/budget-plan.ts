@@ -1,0 +1,103 @@
+import type { BudgetPlan, BudgetPlanRequest, PropertySummary, UpgradeRecommendation } from "../../contracts/turnover.ts";
+import { getSampleProperties, getSampleUpgrades, type UpgradeOption } from "../fixtures/properties.ts";
+
+export class ValidationError extends Error {}
+
+export function validateBudgetRequest(value: unknown, properties = getSampleProperties()): Required<BudgetPlanRequest> {
+  if (!value || typeof value !== "object" || Array.isArray(value)) throw new ValidationError("Provide a budget and selected property IDs.");
+  const { budgetCents, propertyIds, objective = "annual-income" } = value as Record<string, unknown>;
+  if (typeof budgetCents !== "number" || !Number.isSafeInteger(budgetCents) || budgetCents < 1 || budgetCents > 100000000) {
+    throw new ValidationError("Budget must be a whole number of CAD cents between 1 and 100,000,000.");
+  }
+  if (!Array.isArray(propertyIds) || propertyIds.length === 0 || propertyIds.length > 20 || propertyIds.some((id) => typeof id !== "string")) {
+    throw new ValidationError("Select between 1 and 20 property IDs.");
+  }
+  const ids = propertyIds as string[];
+  const known = new Set(properties.map((p) => p.id));
+  if (new Set(ids).size !== ids.length) throw new ValidationError("Property IDs must be unique.");
+  if (ids.some((id) => !known.has(id))) throw new ValidationError("One or more property IDs are unknown. Load the property list first.");
+  if (objective !== "annual-income" && objective !== "highest-roi") {
+    throw new ValidationError("Choose annual-income or highest-roi as the planning objective.");
+  }
+  return { budgetCents, propertyIds: [...ids], objective };
+}
+
+const cost = (option: UpgradeOption) => Object.values(option.costs).reduce((sum, amount) => sum + amount, 0);
+const round = (value: number) => Math.round(value * 100) / 100;
+
+function recommendation(option: UpgradeOption, properties: PropertySummary[]): UpgradeRecommendation {
+  const totalCents = cost(option);
+  const { lowCents, highCents } = option.annualNetIncrease;
+  const property = properties.find((item) => item.id === option.propertyId)!;
+  return {
+    id: option.id, propertyId: option.propertyId, propertyName: property.name, title: option.title, rationale: option.rationale,
+    costs: { ...option.costs, totalCents },
+    estimatedAnnualNetIncomeIncrease: { ...option.annualNetIncrease },
+    estimatedAnnualReturnPercent: { low: round(lowCents / totalCents * 100), high: round(highCents / totalCents * 100) },
+    estimatedPaybackMonths: lowCents > 0 && highCents > 0 ? { low: round(totalCents / highCents * 12), high: round(totalCents / lowCents * 12) } : null,
+    sources: property.sources,
+    assumptions: [
+      "Invented scenario, not a contractor quote, market prediction, or guaranteed return.",
+      "Annual net uplift includes modeled rent changes or savings less incremental ongoing expenses; it excludes appreciation and income tax.",
+      "Assumes the work is permitted, feasible and completed between tenancies. Confirm actual costs, permissions and applicable rent rules before acting.",
+      "Income benefits are assumed additive across different work groups; kitchen refresh and rebuild are mutually exclusive.",
+    ],
+  };
+}
+
+export function generateBudgetPlan(input: unknown): BudgetPlan {
+  const properties = getSampleProperties();
+  const request = validateBudgetRequest(input, properties);
+  const selected = properties.filter((p) => request.propertyIds.includes(p.id));
+  const eligible = new Set(selected.filter((p) => p.strategy !== "lease-to-sublet" || p.subletPermission === "verified").map((p) => p.id));
+  const candidates = getSampleUpgrades().filter((option) => eligible.has(option.propertyId) && cost(option) <= request.budgetCents);
+
+  // Exhaustive subset search is bounded by the seven fixed demo options. Revisit
+  // this algorithm before accepting a provider-supplied or user-sized catalogue.
+  let best: UpgradeOption[] = [];
+  let bestIncome = 0;
+  let bestCost = 0;
+  function improvesPlan(spent: number, income: number) {
+    if (income <= 0 || spent <= 0) return false;
+    if (!bestCost) return true;
+    if (request.objective === "highest-roi") {
+      // Compare exact fractions before rounding percentages for display.
+      const difference = income * bestCost - bestIncome * spent;
+      return difference > 0 || (difference === 0 && spent < bestCost);
+    }
+    return income > bestIncome || (income === bestIncome && spent < bestCost);
+  }
+  function visit(index: number, chosen: UpgradeOption[], groups: Set<string>, spent: number, income: number) {
+    if (improvesPlan(spent, income)) {
+      best = [...chosen]; bestIncome = income; bestCost = spent;
+    }
+    if (index === candidates.length) return;
+    const candidate = candidates[index];
+    visit(index + 1, chosen, groups, spent, income);
+    const nextCost = spent + cost(candidate);
+    if (nextCost <= request.budgetCents && !groups.has(candidate.group)) {
+      visit(index + 1, [...chosen, candidate], new Set([...groups, candidate.group]), nextCost, income + candidate.annualNetIncrease.lowCents);
+    }
+  }
+  visit(0, [], new Set(), 0, 0);
+  const recommendations = best.map((option) => recommendation(option, properties)).sort((a, b) => b.estimatedAnnualReturnPercent.low - a.estimatedAnnualReturnPercent.low || a.id.localeCompare(b.id));
+  const highIncome = best.reduce((total, option) => total + option.annualNetIncrease.highCents, 0);
+  const objective = request.objective;
+  return {
+    currency: "CAD", objective, budgetCents: request.budgetCents, totalCostCents: bestCost,
+    estimatedAnnualNetIncomeIncrease: { lowCents: bestIncome, highCents: highIncome },
+    estimatedAnnualReturnPercent: bestCost ? { low: round(100 * bestIncome / bestCost), high: round(100 * highIncome / bestCost) } : null,
+    unallocatedCents: request.budgetCents - bestCost, recommendations, dataMode: "sample",
+    explanation: recommendations.length
+      ? objective === "highest-roi"
+        ? "This plan gives the highest estimated annual net income per dollar spent, using the lower end of each estimate. If returns tie, the plan keeps more of your budget available."
+        : "This plan gives the largest estimated annual net income increase within your budget, using the lower end of each estimate. Ties favor the lower project cost."
+      : "No eligible improvement fits this budget. Keep the budget unallocated or review the selected properties and permissions.",
+    limitations: [
+      "All properties, prices and income benefits are fictional sample data; no live listings or quotes are connected.",
+      "This comparison covers only the supplied sample upgrades, assumes additive benefits and does not forecast appreciation, financing changes or future market conditions.",
+      "Estimates are illustrative, not a professional valuation or guaranteed investment outcome.",
+      ...(selected.some((p) => p.strategy === "lease-to-sublet" && p.subletPermission !== "verified") ? ["Garden Suite is excluded because permission to sublet and improve it has not been verified."] : []),
+    ],
+  };
+}

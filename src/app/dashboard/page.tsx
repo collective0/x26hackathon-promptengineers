@@ -1,0 +1,32 @@
+import Link from "next/link";
+import { TurnoverController } from "@/features/dashboard/turnover-controller";
+import { getSampleProperties } from "@/lib/fixtures/properties";
+import { generateBudgetPlan, validateBudgetRequest } from "@/lib/planning/budget-plan";
+import type { BudgetPlan, BudgetPlanRequest } from "@/contracts/turnover";
+
+export default async function DashboardPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
+  const params = await searchParams;
+  let initialRequest: BudgetPlanRequest = { budgetCents: 1000000, propertyIds: getSampleProperties().map((p) => p.id), objective: "highest-roi" };
+  let initialPlan: BudgetPlan | null = null;
+  let initialError: string | null = null;
+  if (params.budgetCents !== undefined || params.propertyIds !== undefined || params.objective !== undefined) {
+    try {
+      initialRequest = validateBudgetRequest({ budgetCents: typeof params.budgetCents === "string" ? Number(params.budgetCents) : NaN,
+        propertyIds: typeof params.propertyIds === "string" ? params.propertyIds.split(",") : [], objective: params.objective });
+      initialPlan = generateBudgetPlan(initialRequest);
+    } catch { initialError = "That plan link contains invalid inputs. Enter a budget and select properties to generate a new plan."; }
+  }
+  return (
+    <main className="mx-auto max-w-6xl px-6 py-12">
+      <Link className="font-semibold text-blue-800 underline" href="/">Turnover home</Link>
+      <p className="mt-10 font-semibold text-blue-800">PROPERTY WORKSPACE</p>
+      <h1 className="mt-3 text-4xl font-bold">Your next property decision, organized.</h1>
+      <p className="mt-5 max-w-2xl text-lg text-slate-700">
+        Compare improvement options across your properties, including labor and
+        materials, before deciding where to spend your budget.
+      </p>
+      <Link href="/dashboard/voice" className="mt-5 inline-block rounded-full bg-slate-900 px-5 py-3 font-semibold text-white">Open phone voice mode</Link>
+      <TurnoverController key={`${initialRequest.budgetCents}:${initialRequest.propertyIds.join(",")}:${initialRequest.objective}`} initialRequest={initialRequest} initialPlan={initialPlan} initialError={initialError} />
+    </main>
+  );
+}

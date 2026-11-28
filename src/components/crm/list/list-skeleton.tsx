@@ -49,19 +49,23 @@ export function ListSkeleton() {
         <div className="skeleton mt-3 h-10 w-[min(20rem,65%)]" />
 
         <div className="mt-10 rounded-panel border border-line p-5 sm:p-7 lg:p-8">
-          <div className="flex flex-wrap gap-2">
+          <div className="skeleton h-3 w-12" />
+          <div className="mt-3 flex flex-wrap gap-2">
             {["w-16", "w-32", "w-36", "w-24"].map((w) => (
               <div key={w} className={`skeleton h-[38px] rounded-full ${w}`} />
             ))}
           </div>
-          <div className="mt-6 grid gap-4 border-t border-line pt-6 md:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)_minmax(0,1fr)]">
+          <div className="mt-6 grid gap-x-4 gap-y-5 border-t border-line pt-6 sm:grid-cols-2 lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)_minmax(0,1fr)]">
             {[0, 1, 2].map((i) => (
-              <div key={i} className="skeleton h-12 rounded-[12px]" />
+              <div key={i} className={i === 0 ? "sm:col-span-2 lg:col-span-1" : undefined}>
+                <div className="skeleton h-3 w-20" />
+                <div className="skeleton mt-3 h-12 rounded-[12px]" />
+              </div>
             ))}
           </div>
         </div>
 
-        <div className="mt-8 border-b border-line pb-5">
+        <div className="mt-8 flex min-h-[59px] items-center border-b border-line pb-5">
           <div className="skeleton h-4 w-32" />
         </div>
         <div className="mt-10">

@@ -105,7 +105,7 @@ function AskBar({ show }: { show: boolean }) {
         type="button"
         onClick={() => askAssistant({ listen: true })}
         aria-label="Ask by voice"
-        className="btn btn-icon h-[52px] w-[52px] flex-none sm:h-[58px] sm:w-[58px]"
+        className="btn h-[52px] w-[52px] flex-none !rounded-full !bg-ink/[0.06] !text-ink hover:!bg-ink/[0.12] sm:h-[58px] sm:w-[58px]"
       >
         <Mic strokeWidth={1.8} />
       </button>

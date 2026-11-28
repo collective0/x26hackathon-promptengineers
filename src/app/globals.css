@@ -268,42 +268,6 @@ html.lenis body {
   .btn-pill {
     border-radius: 999px;
   }
-  /* A light surface inside a dark section (a white panel over a hero photo). */
-  .on-dark .on-light .btn-outline {
-    color: #161616;
-    border-color: rgba(22, 22, 22, 0.22);
-  }
-  .on-dark .on-light .btn-outline:hover {
-    border-color: #161616;
-    background: rgba(22, 22, 22, 0.04);
-  }
-  .on-dark .on-light .btn-icon {
-    background: rgba(22, 22, 22, 0.06);
-    color: #161616;
-  }
-  .on-dark .on-light .btn-icon:hover {
-    background: rgba(22, 22, 22, 0.12);
-  }
-  .btn-icon {
-    width: 48px;
-    padding: 0;
-    border-radius: 999px;
-    background: rgba(22, 22, 22, 0.06);
-    color: #161616;
-  }
-  .btn-icon:hover {
-    background: rgba(22, 22, 22, 0.12);
-  }
-  .btn-icon.btn-sm {
-    width: 38px;
-  }
-  .on-dark .btn-icon {
-    background: rgba(255, 255, 255, 0.14);
-    color: #fff;
-  }
-  .on-dark .btn-icon:hover {
-    background: rgba(255, 255, 255, 0.26);
-  }
   .btn-orb {
     width: 48px;
     height: 48px;

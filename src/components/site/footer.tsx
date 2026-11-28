@@ -67,7 +67,12 @@ export function SiteFooter() {
       <div className="wrap">
         <div className="flex flex-col gap-3 border-t border-line py-7 text-[0.875rem] text-mute sm:flex-row sm:items-center sm:justify-between">
           <p>© 2026 TurnOver. Hackathon prototype.</p>
-          <p>Photos are illustrative. Map data: City of Toronto, Open Government Licence – Toronto.</p>
+          <p className="flex flex-wrap items-center gap-x-4 gap-y-1">
+            <Link href="/credits" className="underline decoration-line underline-offset-4 transition-colors duration-500 hover:text-ink">
+              Photo and data credits
+            </Link>
+            <span>Photos are illustrative. Map data: City of Toronto, Open Government Licence – Toronto.</span>
+          </p>
         </div>
       </div>
     </footer>

@@ -11,7 +11,10 @@ import { usePrefersReducedMotion } from "@/lib/use-mounted";
 import { CardGridSkeleton, GRID_CLASS } from "./list-skeleton";
 
 type Props = {
+  /** The filtered, sorted list to show. */
   properties: Property[];
+  /** Size of the whole dataset, for the empty message. */
+  total: number;
   /** True while the saved list cannot be known yet (before the browser store is read). */
   loading: boolean;
   /** Which empty message fits: nothing saved yet, or filters that match nothing. */
@@ -22,11 +25,19 @@ type Props = {
 };
 
 /** The results: property cards with a compare toggle, or a clear reason why there are none. */
-export function ResultsGrid({ properties, loading, emptyReason, compareIds, onToggleCompare, onReset }: Props) {
+export function ResultsGrid({
+  properties,
+  total,
+  loading,
+  emptyReason,
+  compareIds,
+  onToggleCompare,
+  onReset,
+}: Props) {
   const reduce = usePrefersReducedMotion();
 
   if (loading) return <CardGridSkeleton cards={3} />;
-  if (properties.length === 0) return <EmptyState reason={emptyReason} onReset={onReset} />;
+  if (properties.length === 0) return <EmptyState reason={emptyReason} total={total} onReset={onReset} />;
 
   const compareFull = compareIds.length >= MAX_COMPARE;
 
@@ -129,7 +140,13 @@ function StatusNote({ status }: { status: PipelineStatus }) {
   );
 }
 
-function EmptyState({ reason, onReset }: { reason: "saved" | "filters"; onReset: () => void }) {
+type EmptyStateProps = {
+  reason: "saved" | "filters";
+  total: number;
+  onReset: () => void;
+};
+
+function EmptyState({ reason, total, onReset }: EmptyStateProps) {
   const saved = reason === "saved";
   const Icon = saved ? Heart : SearchX;
   return (
@@ -143,7 +160,7 @@ function EmptyState({ reason, onReset }: { reason: "saved" | "filters"; onReset:
       <p className="mx-auto mt-3 max-w-[30rem] text-mute">
         {saved
           ? "Tap the heart on any property to keep it here. Saved properties are remembered in this browser only."
-          : "Try a different view, clear the search, or widen the neighbourhood. The sample dataset covers ten Toronto properties."}
+          : `Try another view, clear the search or choose a different neighbourhood. The sample dataset holds ${total} Toronto properties.`}
       </p>
       <button type="button" onClick={onReset} className="btn btn-metal mt-8">
         <RotateCcw strokeWidth={1.8} aria-hidden />

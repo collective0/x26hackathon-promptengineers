@@ -98,9 +98,10 @@ export function FilterBar({
         </div>
       </div>
 
-      <div className="mt-6 grid gap-x-4 gap-y-5 border-t border-line pt-6 md:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)_minmax(0,1fr)]">
+      <div className="mt-6 grid gap-x-4 gap-y-5 border-t border-line pt-6 sm:grid-cols-2 lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)_minmax(0,1fr)]">
         <form
           role="search"
+          className="sm:col-span-2 lg:col-span-1"
           onSubmit={(event) => {
             event.preventDefault();
             onSearchSubmit();
@@ -122,7 +123,7 @@ export function FilterBar({
               autoComplete="off"
               spellCheck={false}
               maxLength={MAX_QUERY_LENGTH}
-              placeholder="Title, nickname or neighbourhood"
+              placeholder="Name or neighbourhood"
               value={filters.q}
               onChange={(event) => onSearch(event.target.value)}
               className="field pl-11 pr-11 placeholder:text-soft max-md:text-base [&::-webkit-search-cancel-button]:appearance-none"

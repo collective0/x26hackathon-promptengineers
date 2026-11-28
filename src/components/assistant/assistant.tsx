@@ -109,7 +109,9 @@ export function Assistant() {
       seen = true;
     }
     if (seen) return;
-    const t = window.setTimeout(() => setTeaser(true), 9000);
+    const t = window.setTimeout(() => {
+      if (window.matchMedia("(min-width: 640px)").matches) setTeaser(true);
+    }, 9000);
     return () => window.clearTimeout(t);
   }, [phase]);
 
@@ -322,13 +324,13 @@ export function Assistant() {
         initial={false}
         animate={visible ? { opacity: 1, y: 0, scale: 1 } : { opacity: 0, y: 24, scale: 0.94 }}
         transition={{ duration: 0.9, ease: EASE_OUT, delay: phase === "reveal" ? 1.5 : 0.2 }}
-        className={`flex items-center gap-3 rounded-full border border-line bg-white py-2 pl-2 pr-6 text-left shadow-float transition-shadow duration-700 hover:shadow-[0_4px_10px_rgba(31,30,28,0.08),0_24px_60px_rgba(31,30,28,0.2)] ${visible ? "pointer-events-auto" : "pointer-events-none"}`}
+        className={`flex items-center gap-3 rounded-full border border-line bg-white p-2 text-left shadow-float transition-shadow duration-700 hover:shadow-[0_4px_10px_rgba(31,30,28,0.08),0_24px_60px_rgba(31,30,28,0.2)] sm:pl-2 sm:pr-6 ${visible ? "pointer-events-auto" : "pointer-events-none"}`}
       >
         <span className="relative">
           <Orb size={46} active={listening} />
           {teaser && !open ? <span className="absolute -right-0.5 -top-0.5 h-3 w-3 rounded-full border-2 border-white bg-bronze" /> : null}
         </span>
-        <span className="flex flex-col leading-tight">
+        <span className="hidden flex-col leading-tight sm:flex">
           <span className="font-display text-[0.95rem] font-semibold text-ink">TurnOver Assistant</span>
           <span className="text-[0.875rem] text-mute">Ask by voice or text</span>
         </span>

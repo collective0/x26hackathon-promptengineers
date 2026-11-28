@@ -73,7 +73,8 @@ export function PortfolioSummary({ properties, source }: Props) {
             Cash flow is estimated across each property&apos;s rent range, after a vacancy allowance, running costs
             and mortgage payments. It is a range to plan with, not a promise.
           </p>
-          <SourceNote source={source} disclaimer className="flex-none" />
+          {/* Keeps the icon beside the first line when the note wraps on a narrow screen. */}
+          <SourceNote source={source} disclaimer className="flex-nowrap! items-start! lg:flex-none [&>svg]:mt-[3px]" />
         </div>
       </div>
     </section>

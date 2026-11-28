@@ -18,7 +18,7 @@ const states: Record<Phase, string> = {
   idle: "Ready", requesting: "Opening microphone…", listening: "Listening…",
   meter: "Microphone is live", thinking: "Comparing upgrades…", speaking: "Reading your plan…",
 };
-const example = "I have $10,000. Which property upgrade gives me the best ROI and how much cash would I have left?";
+const example = "Use the sample portfolio. I have $10,000. Which property upgrade gives me the best ROI and how much cash would I have left?";
 
 async function decodeRecording(clip: Blob) {
   const decoder = new OfflineAudioContext(1, 1, QUESTION_SAMPLE_RATE);
@@ -28,8 +28,10 @@ async function decodeRecording(clip: Blob) {
   return Float32Array.from(samples.subarray(0, QUESTION_SAMPLE_RATE * MAX_QUESTION_SECONDS));
 }
 
-export function PhoneVoice({ serverSpeech }: { serverSpeech: boolean }) {
+export function PhoneVoice({ serverSpeech, embedded, propertyId }: { serverSpeech: boolean; embedded: boolean; propertyId?: string }) {
   const portfolio = usePortfolio();
+  const selectedProperty = portfolio.find((entry) => entry.id === propertyId);
+  const fullVoicePath = selectedProperty ? `/dashboard/voice?propertyId=${encodeURIComponent(selectedProperty.id)}` : "/dashboard/voice";
   const [phase, setPhase] = useState<Phase>("idle");
   const [typing, setTyping] = useState(false);
   const [question, setQuestion] = useState("");
@@ -103,7 +105,7 @@ export function PhoneVoice({ serverSpeech }: { serverSpeech: boolean }) {
         setDecoding(false);
       }
       const response = await fetch("/api/voice", { method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ question: transcript, portfolio: readPortfolio() }), signal: controller.signal });
+        body: JSON.stringify({ question: transcript, portfolio: readPortfolio(), propertyId, portfolioMode: "saved" }), signal: controller.signal });
       const body = await response.json();
       if (!response.ok || !body.ok) throw new Error(body.error?.message || "Your plan could not be calculated.");
       if (controller.signal.aborted) return;
@@ -141,22 +143,24 @@ export function PhoneVoice({ serverSpeech }: { serverSpeech: boolean }) {
   }
 
   return (
-    <main className={styles.page} data-phase={phase}>
+    <main className={styles.page} data-phase={phase} data-embedded={embedded || undefined}>
       <div className={styles.frame}>
         <header className={styles.top}>
-          <Link href="/dashboard"><span aria-hidden="true">‹</span> Dashboard</Link>
-          <span>Turnover</span>
+          {embedded
+            ? <Link href={fullVoicePath} target="_top">Open full screen <span aria-hidden="true">↗</span></Link>
+            : <><Link href="/dashboard"><span aria-hidden="true">‹</span> Back to CRM</Link><span>Turnover</span></>}
         </header>
         <section className={styles.stage} aria-labelledby="voice-title">
           <div className={styles.intro}>
             <h1 id="voice-title">Portfolio voice</h1>
-            <p>Ask which upgrade makes the most of your budget.</p>
+            <p>Ask about rents, monthly costs, or the best upgrade for your budget.</p>
           </div>
           <button type="button" className={styles.talk} onClick={talk} aria-label={labels[phase]}>
             <span ref={orb} className={styles.orb} aria-hidden="true"><span className={styles.surface}><span className={styles.cloud} /></span></span>
             <span className={styles.talkLabel}>{labels[phase]}</span>
           </button>
-          <p className={styles.status} role="status">{phase === "idle" ? (portfolio.length ? "Your saved portfolio · CAD" : "Sample portfolio · CAD")
+          <p className={styles.status} role="status">{phase === "idle"
+            ? (selectedProperty ? `Selected property · ${selectedProperty.address}` : portfolio.length ? "Your CRM properties · CAD" : "Add a CRM property or ask about a rental market.")
             : phase === "thinking" && decoding ? (serverSpeech ? "Transcribing your question…" : "Transcribing on this device…") : states[phase]}</p>
           {phase === "listening" && <p className={styles.status}>{serverSpeech
             ? "Tap when you finish. Turnover transcribes this clip on the demo server."
@@ -168,8 +172,8 @@ export function PhoneVoice({ serverSpeech }: { serverSpeech: boolean }) {
           {answer && <div className={styles.answer} aria-live="polite">
             <p>{answer.text}</p>
             <div className="flex flex-wrap items-center gap-4">
-              {answer.dashboardPath && <Link href={answer.dashboardPath}>{answer.dashboardPath.startsWith("/dashboard/discover")
-                ? "View rental opportunities" : answer.dashboardPath === "/dashboard/portfolio" ? "Open portfolio" : "View itemized plan"} <span aria-hidden="true">↗</span></Link>}
+              {answer.dashboardPath && <Link href={answer.dashboardPath} target={embedded ? "_top" : undefined}>{answer.dashboardPath.startsWith("/dashboard/discover")
+                ? "View rental opportunities" : answer.dashboardPath === "/dashboard" ? "Open CRM" : answer.dashboardPath === "/dashboard/portfolio" ? "Open portfolio" : "View itemized plan"} <span aria-hidden="true">↗</span></Link>}
               <button className="min-h-11 underline" type="button" onClick={() => {
                 release(); setPhase("idle"); readAloud(answer.text);
               }}>Read answer aloud</button>
@@ -181,7 +185,7 @@ export function PhoneVoice({ serverSpeech }: { serverSpeech: boolean }) {
               <button type="submit" disabled={!question.trim()}>Ask</button></div>
           </form> : <div className={styles.actions}>
             <button type="button" onClick={() => { release(); setPhase("idle"); setTyping(true); setMessage(""); }}>Type a question</button>
-            <button type="button" onClick={() => void ask(example)}>Try $10,000 <span aria-hidden="true">↗</span></button>
+            <button type="button" onClick={() => void ask(example)}>Try sample plan <span aria-hidden="true">↗</span></button>
           </div>}
         </section>
       </div>

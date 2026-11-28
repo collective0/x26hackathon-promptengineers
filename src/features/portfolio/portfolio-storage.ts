@@ -2,14 +2,7 @@
 
 import { useMemo, useSyncExternalStore } from "react";
 import { portfolioSchema, type PortfolioProperty } from "@/contracts/portfolio";
-
-const storageKey = "turnover:properties:1";
-const changeEvent = "turnover-properties-change";
-
-function rawPortfolio() {
-  try { return window.localStorage.getItem(storageKey) ?? "[]"; }
-  catch { return "[]"; }
-}
+import { portfolioChangeEvent, portfolioKey, readPortfolioText, writePortfolioRecords } from "../../../public/dashboard/portfolio-store.js";
 
 function decode(raw: string): PortfolioProperty[] {
   try {
@@ -19,25 +12,27 @@ function decode(raw: string): PortfolioProperty[] {
 }
 
 export function readPortfolio() {
-  return decode(rawPortfolio());
+  return decode(readPortfolioText());
 }
 
 export function savePortfolio(properties: PortfolioProperty[]) {
   const parsed = portfolioSchema.parse(properties);
-  window.localStorage.setItem(storageKey, JSON.stringify(parsed));
-  window.dispatchEvent(new Event(changeEvent));
+  writePortfolioRecords(parsed);
 }
 
 function subscribe(onChange: () => void) {
-  window.addEventListener("storage", onChange);
-  window.addEventListener(changeEvent, onChange);
+  const fromOtherTab = (event: StorageEvent) => {
+    if (event.key === portfolioKey || event.key === null) onChange();
+  };
+  window.addEventListener("storage", fromOtherTab);
+  window.addEventListener(portfolioChangeEvent, onChange);
   return () => {
-    window.removeEventListener("storage", onChange);
-    window.removeEventListener(changeEvent, onChange);
+    window.removeEventListener("storage", fromOtherTab);
+    window.removeEventListener(portfolioChangeEvent, onChange);
   };
 }
 
 export function usePortfolio() {
-  const raw = useSyncExternalStore(subscribe, rawPortfolio, () => "[]");
+  const raw = useSyncExternalStore(subscribe, readPortfolioText, () => "[]");
   return useMemo(() => decode(raw), [raw]);
 }

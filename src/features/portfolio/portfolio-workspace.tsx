@@ -26,10 +26,12 @@ function PropertyForm({ property, onSave, onCancel }: { property?: PortfolioProp
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const fields = new FormData(event.currentTarget);
+    const address = String(fields.get("address") ?? "").trim();
+    const city = String(fields.get("city") ?? "").trim();
     const parsed = portfolioPropertySchema.safeParse({
       id: property?.id ?? crypto.randomUUID(),
-      address: fields.get("address"),
-      city: fields.get("city"),
+      address,
+      city,
       bedrooms: Number(fields.get("bedrooms")),
       strategy,
       subletPermission: strategy === "lease-to-sublet" && fields.get("permission") === "on",
@@ -38,6 +40,7 @@ function PropertyForm({ property, onSave, onCancel }: { property?: PortfolioProp
       monthlyOtherCostCents: fieldCents(fields, "other"),
       monthlyPaymentCents: fieldCents(fields, "payment"),
       observedAt: new Date().toISOString(),
+      coordinates: property?.address === address && property.city === city ? property.coordinates : undefined,
       upgrades: property?.upgrades ?? [],
     });
     if (!parsed.success) { setError("Check the address, city and monthly figures."); return; }
@@ -124,7 +127,7 @@ export function PortfolioWorkspace({ initialBudget, initialIds, objective }: { i
     {properties.length === 0 && editing === null && <p>Add an address, monthly rent and costs, then add an upgrade quote to compare returns.</p>}
     {properties.map((property) => editing === property.id ?
       <PropertyForm key={property.id} property={property} onSave={save} onCancel={() => setEditing(null)} /> :
-      <section key={property.id} className={cardClass}>
+      <section id={`property-${property.id}`} key={property.id} className={cardClass}>
         <div className="flex flex-wrap items-start justify-between gap-2">
           <div><h2 className="text-xl font-semibold">{property.address}</h2><p className="text-slate-600">{property.city}, Ontario</p></div>
           <button className="underline" onClick={() => setEditing(property.id)}>Edit property</button>

@@ -1,7 +1,8 @@
 import { z } from "zod";
+import { maximumMoneyCents, portfolioLimit } from "../../public/dashboard/portfolio-store.js";
 
-export const MAX_PROPERTIES = 20;
-const cents = z.number().int().min(0).max(100_000_000);
+export const MAX_PROPERTIES = portfolioLimit;
+const cents = z.number().int().min(0).max(maximumMoneyCents);
 const title = z.string().trim().min(1).max(100);
 
 export const upgradeSchema = z.object({
@@ -25,6 +26,7 @@ export const portfolioPropertySchema = z.object({
   monthlyOtherCostCents: cents,
   monthlyPaymentCents: cents,
   observedAt: z.iso.datetime(),
+  coordinates: z.object({ lat: z.number().min(-90).max(90), lng: z.number().min(-180).max(180) }).optional(),
   upgrades: z.array(upgradeSchema).max(10),
 });
 

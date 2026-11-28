@@ -55,5 +55,9 @@
 .answer { margin-bottom: 1rem; border: 1px solid #39505b; border-radius: 1rem; padding: 1rem; background: #1a2c34; line-height: 1.55; }
 .answer a { display: inline-flex; align-items: center; min-height: 44px; gap: .3rem; color: #a8e9de; text-decoration: underline; text-underline-offset: .25em; }
 .page :focus-visible { outline: 3px solid #a6ebdf; outline-offset: 4px; }
+.page[data-embedded] .frame { padding: .8rem 1rem 1rem; }
+.page[data-embedded] .stage { padding: 1rem 0; }
+.page[data-embedded] .talk { margin-top: 1.25rem; }
+.page[data-embedded] .orb { width: clamp(7rem, min(45vw, 24svh), 10rem); }
 @keyframes drift { from { transform: rotate(-23deg) translate(-3%, 2%); } to { transform: rotate(28deg) translate(4%, -2%); } }
 @media (prefers-reduced-motion: reduce) { .orb { transform: none; transition: none; } .cloud { animation: none; } }

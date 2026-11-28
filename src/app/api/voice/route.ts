@@ -21,7 +21,12 @@ export async function POST(request: Request) {
       throw new ValidationError("Enter a question between 1 and 500 characters.");
     }
     const entries = parsePortfolio("portfolio" in body ? body.portfolio : undefined);
-    return Response.json({ ok: true, data: await answerDiscoveryQuestion(body.question, entries) ?? answerPropertyQuestion(body.question, entries) }, { headers });
+    const propertyId = "propertyId" in body && typeof body.propertyId === "string" ? body.propertyId : undefined;
+    const selected = entries.find((entry) => entry.id === propertyId);
+    const nearby = selected ? [selected, ...entries.filter((entry) => entry.id !== selected.id)] : entries;
+    const savedOnly = "portfolioMode" in body && body.portfolioMode === "saved";
+    return Response.json({ ok: true, data: await answerDiscoveryQuestion(body.question, nearby)
+      ?? answerPropertyQuestion(body.question, entries, { propertyId, savedOnly }) }, { headers });
   } catch (error) {
     if (error instanceof SpeechServiceError) {
       return Response.json({ ok: false, error: { code: error.status === 503 ? "NOT_CONFIGURED" : "UPSTREAM_ERROR", message: error.message } },

@@ -59,26 +59,41 @@ function addressPattern(address: string) {
   return new RegExp(`(?<![\\p{L}\\d])${parts.map((part) => streetTerms[part] ?? part).join("[^\\p{L}\\d]+")}(?![\\p{L}\\d])`, "u");
 }
 
-export function answerPropertyQuestion(input: string, portfolio: PortfolioProperty[] = []): VoiceAnswer {
+export function answerPropertyQuestion(
+  input: string,
+  portfolio: PortfolioProperty[] = [],
+  context: { savedOnly?: boolean; propertyId?: string } = {},
+): VoiceAnswer {
   const question = input.trim().toLowerCase();
-  const useSaved = portfolio.length > 0 && !/\b(?:sample|demo)\b/.test(question);
+  const sampleRequested = /\b(?:sample|demo)\b/.test(question);
+  const useSaved = portfolio.length > 0 && !sampleRequested;
   const catalogue = useSaved ? portfolioCatalogue(portfolio) : undefined;
-  const properties = catalogue?.properties ?? getSampleProperties();
+  const properties = catalogue?.properties ?? (context.savedOnly && !sampleRequested ? [] : getSampleProperties());
   const mentioned = properties.filter((item) => useSaved
     ? addressPattern(item.name).test(question)
     : new RegExp(`\\b${item.name.toLowerCase().split(" ")[0]}\\b`).test(question));
-  const selected = mentioned.length ? mentioned : properties;
+  const current = useSaved ? properties.find((entry) => entry.id === context.propertyId) : undefined;
+  const selected = mentioned.length ? mentioned : current ? [current] : properties;
   const planning = /\b(?:budget|upgrades?|improve\w*|invest\w*|roi|r\.?o\.?i\.?|returns?|labor|labour|spend|dollars?|cad|annual (?:net )?(?:income|gain))\b|\$/.test(question);
+  const portfolioQuestion = /\b(?:rents?|renting|rental income|expenses?|maintenance|monthly costs?|cash[- ]?flow|portfolio)\b/.test(question)
+    || /\b(?:my|our|saved)\s+properties\b/.test(question);
+  if (!properties.length && (planning || portfolioQuestion)) {
+    return reply("Add a property and its monthly figures in your CRM. Then I can use those figures to answer. You can also ask for rents in an Ontario city.", "/dashboard");
+  }
   if (!planning) {
-    if (!/\b(?:rent|rents|properties|portfolio|list|show|property)\b/.test(question)) {
+    if (!portfolioQuestion) {
       return reply("Ask which upgrade has the best return for a CAD budget, what a property rents for, or what rental opportunities are available in an Ontario city.");
     }
-    if (!mentioned.length && /\b(?:rent (?:at|for|on)|property (?:called|named))\s+(?!(?:my|the|each|all)\b)/.test(question)) {
+    if (!mentioned.length && !current && /\b(?:rent (?:at|for|on)|property (?:called|named))\s+(?!(?:my|the|each|all)\b)/.test(question)) {
       return reply(useSaved ? "Say the full address from your saved portfolio." : "My sample portfolio includes Maple Duplex, Riverside Condo and Garden Suite. Which property do you mean?");
     }
-    const rents = selected.map((p) => useSaved
-      ? `${p.name} rents for ${money(p.estimatedMonthlyRent.lowCents)} per month, with ${money(p.estimatedMonthlyCashFlow.lowCents)} monthly cash flow after entered costs.`
-      : `${p.name} ranges from ${money(p.estimatedMonthlyRent.lowCents)} to ${money(p.estimatedMonthlyRent.highCents)} per month.`);
+    const rents = selected.map((p) => {
+      if (!useSaved) return `${p.name} ranges from ${money(p.estimatedMonthlyRent.lowCents)} to ${money(p.estimatedMonthlyRent.highCents)} per month.`;
+      const costs = p.estimatedMonthlyOperatingCosts.lowCents + p.estimatedMonthlyFinancingOrLeaseCost.lowCents;
+      const saved = portfolio.find((entry) => entry.id === p.id);
+      const maintenance = saved && /\bmaintenance\b/.test(question) ? `, including ${money(saved.monthlyMaintenanceCents)} recorded for maintenance` : "";
+      return `${p.name} has ${money(p.estimatedMonthlyRent.lowCents)} in monthly rent and ${money(costs)} in recorded monthly costs${maintenance}, leaving ${money(p.estimatedMonthlyCashFlow.lowCents)} in monthly cash flow.`;
+    });
     return reply(`${useSaved ? "From your saved portfolio." : "Estimated rent in the sample portfolio."} ${rents.join(" ")}`);
   }
   const budgetWords = useSaved ? mentioned.reduce((text, property) => text.replace(addressPattern(property.name), " "), question) : question;

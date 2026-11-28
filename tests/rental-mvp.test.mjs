@@ -4,6 +4,8 @@ import { generateRentalDraft } from "../src/lib/calendar/drafts.ts";
 import { parseRentalCalendar, validateCalendarUrl } from "../src/lib/calendar/rental-calendar.ts";
 import { POST as voice } from "../src/app/api/voice/route.ts";
 import { findRentalMarket } from "../src/lib/discovery/rentals.ts";
+import { migrateCrmProperties, propertyFromForm, replaceProperty } from "../public/dashboard/crm-properties.js";
+import { portfolioSchema } from "../src/contracts/portfolio.ts";
 
 const today = "2026-11-28";
 const property = {
@@ -26,6 +28,55 @@ test("the same voice request uses the saved addresses, labor and budget without 
   assert.match(data.text, /60% estimated annual ROI/);
   assert.match(data.dashboardPath, /^\/dashboard\/portfolio\?/);
   assert.doesNotMatch(data.dashboardPath, /Example|42000|180/);
+});
+
+test("CRM figures use the portfolio contract and scoped voice answers select the open address", async () => {
+  const fields = new FormData();
+  for (const [key, value] of Object.entries({
+    address: "200 Example Road", city: "London", bedrooms: "2", rent: "2335.25", expense: "120", maintenance: "65", payment: "0",
+  })) fields.set(key, value);
+  const entry = propertyFromForm(fields, undefined, { lat: 42.98, lng: -81.25 });
+  assert.equal(entry.monthlyRentCents, 233525);
+  assert.deepEqual(portfolioSchema.parse([entry])[0].coordinates, { lat: 42.98, lng: -81.25 });
+  const response = await voice(new Request("http://localhost/api/voice", { method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ question: "What is the monthly rent and maintenance?", portfolio: [property, entry], portfolioMode: "saved", propertyId: entry.id }) }));
+  const { data } = await response.json();
+  assert.match(data.text, /200 Example Road.*\$2,335.25.*\$185.*\$65 recorded for maintenance.*\$2,150.25/);
+  assert.doesNotMatch(data.text, /180 Example Street|Maple Duplex/);
+  const edited = propertyFromForm(fields, property, undefined);
+  assert.deepEqual(replaceProperty([property, entry], edited).map((p) => p.id), [property.id, entry.id]);
+  assert.deepEqual(edited.upgrades, property.upgrades);
+});
+
+test("older CRM entries migrate without replacing saved quotes or reimporting them twice", () => {
+  const pins = [{ address: "180 Example Street, London, Ontario, Canada", lat: 42.98, lng: -81.25 },
+    { address: "210 Example Street, Toronto, Ontario, Canada", lat: 43.65, lng: -79.38 }];
+  const figures = { "42.98,-81.25": { rent: 1600, expense: 25 }, "43.65,-79.38": { rent: 2199.88, expense: null } };
+  const result = migrateCrmProperties([property], pins, figures);
+  assert.equal(result.imported.size, 2);
+  assert.deepEqual(result.properties[0].upgrades, property.upgrades);
+  assert.equal(result.properties[0].monthlyRentCents, property.monthlyRentCents);
+  assert.equal(result.properties[1].monthlyRentCents, 219988);
+  assert.deepEqual(migrateCrmProperties(result.properties, pins, figures).properties.map((row) => row.id), result.properties.map((row) => row.id));
+});
+
+test("common live searches and empty CRM questions do not fall back to the sample portfolio", async (context) => {
+  const post = async (question) => {
+    const response = await voice(new Request("http://localhost/api/voice", { method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ question, portfolioMode: "saved" }) }));
+    return (await response.json()).data;
+  };
+  context.mock.property(process, "env", { ...process.env, REPLIERS_API_KEY: "" });
+  context.mock.method(globalThis, "fetch", async () => Response.json([{ status: "SUCCESS",
+    object: { vectorDataPoint: [{ refPer: "2026-04-01", value: 1920 }] } }]));
+  for (const question of ["Look for rentals in London", "What are apartments renting for in London?"]) {
+    const answer = await post(question);
+    assert.match(answer.text, /average asking rent in London was \$1,920/);
+    assert.match(answer.dashboardPath, /^\/dashboard\/discover\?city=London/);
+  }
+  assert.match((await post("Show me nearby rental properties")).text, /Which Ontario city/);
+  assert.match((await post("What rents do my properties earn?")).text, /Add a property/);
+  assert.match((await post("Show my sample portfolio")).text, /Maple Duplex/);
 });
 
 test("discovery uses the newest official quarterly data and identifies live source links", async (context) => {

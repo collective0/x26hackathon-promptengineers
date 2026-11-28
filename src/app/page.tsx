@@ -1,5 +1,6 @@
-import { LandingPlaceholder } from "@/components/landing/landing-placeholder";
+import { redirect } from "next/navigation";
 
-export default function HomePage() {
-  return <LandingPlaceholder />;
+// The site opens straight into the CRM; the public introduction lives on the website-melo site.
+export default function Home() {
+  redirect("/dashboard/turnover-dashboard.html");
 }
